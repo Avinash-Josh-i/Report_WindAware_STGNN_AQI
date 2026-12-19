@@ -1,14 +1,28 @@
-\chapter{REMAINING TASKS}
+\chapter{REMAINING WORK AND LIMITATIONS}
 
-
-The following tasks remain to reach the objectives stated in the project proposal:
+The following work remains before the results can be considered final or suitable for
+deployment.
 
 \begin{enumerate}
-    \item Complete the wind-aware dynamic graph construction module (bearing matrix, dynamic edge weights, graph snapshots, sliding windows).
-    \item Implement additional baseline models (Random Forest, XGBoost) for comparison against the linear baseline before committing to the full GAT-GRU architecture.
-    \item Implement the GAT-GRU forecasting model using PyTorch Geometric, including a graph-aware data loader distinct from the current per-station CSV pipeline.
-    \item Implement virtual-node estimation for unmonitored locations, including leave-one-station-out validation.
-    \item Implement the explainability module (attention-weight extraction from GAT layers, SHAP-based feature attribution, temporal sensitivity analysis).
-    \item Build the interactive dashboard for forecasts, AQI categories, spatial maps, and explanation visualizations.
-    \item Extend evaluation to include peak-event detection metrics (precision, recall, F1) in addition to regression metrics.
+    \item \textbf{Frozen held-out evaluation:} score T1 (2026-06-07 20:00 to
+    2026-07-11 22:00) and T2 (from 2026-07-12) exactly once after the protocol is frozen.
+    No further model selection or hyperparameter tuning should be performed after the
+    test observations are loaded.
+    \item \textbf{Virtual-node and explainability evaluation:} implement and validate
+    leave-one-station-out prediction, attention-weight extraction, and feature attribution.
+    \item \textbf{Dashboard integration:} add model forecasts, AQI categories, station
+    maps, uncertainty or confidence displays, and interpretable spatial and temporal views.
+    \item \textbf{High-pollution event evaluation:} add peak-event precision, recall,
+    F1 score, calibration, and threshold-focused analysis.
+    \item \textbf{Operational robustness:} test missing-sensor behavior, retraining
+    cadence, and data-source delays using deployment-like data arrival.
+    \item \textbf{Wind-data validation:} compare reanalysis-based wind fields against
+    station observations where available, since the 10 m values may not resolve
+    valley-scale flow at every location.
 \end{enumerate}
+
+The present validation uses a fixed development period for both early stopping and
+hyperparameter selection, so its scores are optimistic for unseen data. The edge
+sensitivity result also shows that current model improvements cannot be attributed
+confidently to dynamic wind message passing. These limitations must be reported clearly
+in future testing and publication.

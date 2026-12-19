@@ -19,13 +19,24 @@ The proposed system works as a wind-aware air quality forecasting and decision-s
 
 The initial study area for this project will be Kathmandu Valley, Nepal, covering major urban and semi-urban areas of Kathmandu, Lalitpur, and Bhaktapur. Kathmandu Valley is selected as the primary study area because it experiences high air pollution due to traffic emissions, construction activities, industrial sources, dust, seasonal variation, and its bowl-shaped geography, which can trap pollutants.
 
-In the first stage of the project, the study will focus on selected air quality monitoring stations within Kathmandu Valley. These stations will be used to collect historical PM$_{2.5}$ observations, along with meteorological data such as wind speed, wind direction, temperature, humidity, and pressure where available.The initial proposal considered a small group of established Kathmandu Valley monitoring stations. Following automated station discovery through OpenAQ, the implementation identified 49 stations with at least some usable PM2.5 observations. However, these stations have substantially different monitoring periods and levels of temporal coverage. Therefore, the graph-modeling stage will select a core subset of stations with sufficient overlapping observations, while lower-coverage stations will be analyzed separately or included through masking where feasible.
+The implemented study uses selected air-quality monitoring stations within Kathmandu
+Valley, with historical PM$_{2.5}$ observations aligned to meteorological variables
+including wind speed, wind direction, temperature, humidity, pressure, and dew point.
+Automated station discovery identified 56 PM$_{2.5}$ sensors, of which 41 context nodes
+and 39 supervised nodes form the final Policy-B graph cohort. Nodes with insufficient
+overlapping coverage were excluded rather than treated as valid targets.
 
-For model development, each monitoring station will be represented as a node in a graph. The relationship between stations will be defined using factors such as geographical distance, wind direction, wind speed, and pollutant similarity.
+For model development, each monitoring station is represented as a node in a graph.
+Relationships are implemented using the five nearest geographic neighbours, Haversine
+distance, station bearing, wind speed, and wind-direction alignment.
 
 \subsection{Dataset Description}
 
-The currently prepared station datasets use PM$_{2.5}$ concentration as the target variable and meteorological variables as input features. Wind speed, wind direction, atmospheric pressure, humidity, temperature, precipitation, and dew point obtained from the Open-Meteo API will be considered as meteorological features. Wind speed and wind direction are particularly important for modeling the transport of airborne pollutants between monitoring stations. The spatial graph will therefore account for both geographical proximity and time-varying meteorological conditions.
+The implemented graph dataset uses PM$_{2.5}$ concentration as the target variable and
+meteorological variables as input features. Wind components are represented by $u$ and
+$v$ rather than raw wind speed and direction alone. Temperature, humidity, pressure,
+dew point, and wind components are obtained from Open-Meteo. The spatial graph accounts
+for geographical proximity and time-varying wind alignment.
 
 \Cref{tab:integrated_dataset_sample} presents the proposed structure of the integrated dataset. The values are illustrative examples included only to demonstrate the organization of the model-ready records.
 
@@ -87,9 +98,13 @@ X_t \in \mathbb{R}^{N \times F}
 
 where each row represents a monitoring station and each column represents a pollutant, meteorological, or temporal feature.
 
-To capture temporal patterns, the model will use a sliding window of past observations. The default input window will be 24 hours, with a 48-hour window also tested for comparison. The primary forecasting horizon is 6 hours. Additional horizons of 1, 12, and 24 hours will be tested for comparison.
+To capture temporal patterns, the implemented model uses a sliding window of 24 hours.
+The primary forecasting horizon is 6 hours, with 1-, 12-, and 24-hour horizons also
+evaluated.
 
-The main input variables will include historical PM$_{2.5}$, temperature, humidity, wind speed, wind direction, precipitation, pressure, dew point, and temporal features such as hour of day, day of week, month, and season. Wind direction will be converted into sine and cosine components because it is a circular variable. Missingness indicators may also be added to show whether a value was observed or imputed.
+The implemented input variables include historical PM$_{2.5}$, temperature, humidity,
+wind components $u$ and $v$, pressure, dew point, and cyclic encodings of hour and
+month. Binary observed flags indicate whether each input value is present.
 
 The primary prediction target is future PM$_{2.5}$ concentration at each monitoring station. For station $i$ and forecasting horizon $h$, the target value is represented as:
 

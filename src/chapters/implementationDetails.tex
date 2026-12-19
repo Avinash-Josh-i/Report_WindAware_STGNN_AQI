@@ -121,7 +121,8 @@ including its latitude and longitude, and serves as the basis for subsequent gra
 construction. The overall dataset therefore consists of:
 
 \begin{itemize}
-    \item Station-wise air quality and meteorological observations (49 stations with usable PM$_{2.5}$ records)
+    \item Station-wise air quality and meteorological observations (56 discovered
+    PM$_{2.5}$ sensors; 41 final context nodes and 39 supervised nodes in Policy-B)
     \item Station metadata containing geographical information
     \item Common hourly timestamps for temporal synchronization
 \end{itemize}
@@ -522,21 +523,99 @@ The final feature set retains \texttt{pm2\_5}, \texttt{lag\_6}, \texttt{lag\_24}
 wind vector components, and the remaining meteorological variables, with redundant
 lag/rolling duplicates and raw wind direction removed.
 
-\section{Wind-Aware Graph Construction (In Progress)}
+\section{Policy-B Graph Dataset}
 
-Development of the wind-aware dynamic graph module has begun as a separate pipeline.
+The final graph protocol fixes a Policy-B network of 41 context nodes, of which 39
+nodes are supervised targets. Candidate spatial relationships use the five nearest
+monitoring neighbours, producing 204 directed candidate edges plus 41 self-loops.
+The development era contains 4,637 hourly timestamps from 2025-11-26 15:00 to
+2026-06-07 19:00 Nepal time. It is divided into 3,819 training hours and 818 validation
+hours. The final fold contains 3,697 training windows and 721 validation windows.
 
-\textbf{Completed:}
+The graph protocol uses 11 numerical features per node-hour: PM$_{2.5}$, sine and cosine
+encodings of hour and month, temperature, relative humidity, surface pressure, dew point,
+and zonal and meridional wind components $u$ and $v$. A corresponding binary observed
+flag is supplied for every feature, producing 22 input channels. Missing feature values
+are set to zero after training-only standardization. A target is accepted only when the
+node is supervised, the 24-hour PM$_{2.5}$ history is complete, and PM$_{2.5}$ exists at
+both the source timestamp and the target horizon within the same split.
+
+\subsection{Wind-Aware Edge Weight}
+
+For a directed edge $j\rightarrow i$, the wind weight at hour $t$ is
+\begin{equation}
+w_{ji}(t)=
+\max(0,\cos\delta)\,\mathbb{I}[\delta<90^\circ]\,
+\frac{v_j(t)}{v_j(t)+5}
+\exp\left(-\frac{d_{ji}}{\lambda}\right),
+\qquad \lambda=1.93\ \mathrm{km},
+\label{eq:wind_edge_weight}
+\end{equation}
+where $\delta$ is the angle between the wind transport direction and the bearing from
+source node $j$ to destination node $i$, $v_j(t)$ is source wind speed, and $d_{ji}$ is
+the Haversine distance. The static-distance variant uses
+$\exp(-d_{ji}/\lambda)$ as a fixed edge attribute.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{src/images/figures/fig03_graph_map.png}
+    \caption{Policy-B 41-node graph used for GAT-GRU experiments. Blue nodes are
+    supervised; orange nodes provide context only.}
+    \label{fig:policy_b_graph_map}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{src/images/figures/fig04_wind_weight_factors.png}
+    \caption{Components of the dynamic wind edge weight: bearing alignment,
+    wind-speed factor, and distance decay.}
+    \label{fig:wind_weight_factors}
+\end{figure}
+
+\section{Implemented GAT-GRU Models}
+
+Each model receives a tensor of shape $B\times24\times41\times22$. It applies a linear
+projection to a hidden width $d$, spatial processing at every hour, a one-layer GRU over
+24 hourly states, and a linear head producing four residual targets. The three variants
+differ only in the spatial block:
 \begin{itemize}
-    \item \textbf{Station node mapping} -- assigns each station a numeric graph node ID from its metadata, producing a station-to-ID lookup used by all subsequent graph steps.
-    \item \textbf{Distance matrix generation} -- computes the pairwise Haversine (great-circle) distance between every pair of stations, producing a full distance matrix and a flattened edge list. This implements the spatial-proximity term $f_d(i,j)$.
+    \item \textbf{Wind-dynamic GAT-GRU:} EdgeGATv2 with hourly $w_{ji}(t)$ attributes.
+    \item \textbf{Static-distance GAT-GRU:} matched EdgeGATv2 with constant distance attributes.
+    \item \textbf{No-graph GRU:} matched temporal and projection components, with a node-wise layer normalization instead of message passing.
 \end{itemize}
 
-\textbf{Remaining:}
-\begin{itemize}
-    \item Bearing matrix (compass direction between station pairs, needed to compare against wind direction)
-    \item Static graph assembly (distance + historical PM$_{2.5}$ correlation)
-    \item Dynamic wind-aware edge weights (time-varying term $f_w$)
-    \item Graph snapshot generation (one adjacency matrix per timestamp)
-    \item Sliding window construction for temporal model input
-\end{itemize}
+The edge-attention implementation uses four heads. For destination node $i$, incoming edge
+$j\rightarrow i$, node representations $h_j,h_i$, and edge attribute $a_{ji}(t)$, the
+attention logit is
+\begin{equation}
+e_{ji}=a^\top \operatorname{LeakyReLU}
+\left(W_s h_j+W_d h_i+W_e a_{ji}(t)\right).
+\end{equation}
+The edge attribute enters additively in the attention logit and does not directly gate
+the transmitted message. Invalid destination, source, or edge states receive zero
+attention, and residual layer normalization is applied after dropout and ELU activation.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{src/images/figures/fig05_architecture.png}
+    \caption{Implemented GAT-GRU architecture and tensor shapes.}
+    \label{fig:gat_gru_architecture}
+\end{figure}
+
+\subsection{Training Protocol}
+
+Models predict the residual
+$r_h(t)=PM_{2.5}(t+h)-PM_{2.5}(t)$ for $h\in\{1,6,12,24\}$ and reconstruct the absolute
+forecast as $PM_{2.5}(t+h)=PM_{2.5}(t)+\hat r_h(t)$. A separate target scaler is fitted
+for each horizon using training targets only. The loss is masked MSE over the four scaled
+horizons, giving equal horizon weight.
+
+All variants use Adam, weight decay $10^{-5}$, gradient clipping at 1.0, batch size 32,
+feature dropout 0.1, and disabled attention dropout. Hidden width and learning rate are
+selected from $d\in\{32,64\}$ and $lr\in\{10^{-3},3\times10^{-4}\}$ using seed 0 on
+three expanding-window folds. Selection is based on mean validation RMSE at $h=6$, with
+early stopping after six epochs without improvement. The wind-dynamic and static models
+use $d=64$, $lr=3\times10^{-4}$; the no-graph model uses $d=64$, $lr=10^{-3}$.
+Final models are retrained for seeds 0--4. The reported ensemble is the mean of the
+five seed predictions. The wind-dynamic, static-distance, and no-graph variants contain
+39,364, 39,364, and 26,820 trainable parameters, respectively.

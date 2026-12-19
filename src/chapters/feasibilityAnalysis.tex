@@ -22,9 +22,16 @@ The project is economically feasible because most of the required tools and data
 The main possible expenses are internet access, optional cloud or \gls{gpu} usage, hosting for dashboard demonstration, printing, and documentation. The computational requirement is expected to be manageable because the model will be developed using selected Kathmandu Valley monitoring stations and hourly observations. Free platforms such as Google Colab, Kaggle Notebook, or local machines can be used during early experiments. The estimated budget is shown in \cref{tab:project_budget}.
 
 \section{Schedule Feasibility}
-The project is feasible within the academic project timeline if developed in phases. The first phase will focus on collecting and cleaning PM$_{2.5}$ and meteorological data for selected Kathmandu Valley stations. The second phase will develop baseline models such as persistence, regression-based models, and \gls{gru}. The third phase will implement wind-aware graph construction and the GAT-GRU model. The fourth phase will add virtual-node estimation and explainability. The final phase will integrate the trained model with a dashboard and complete testing, documentation, and presentation.
+The project was completed through separate stages: data acquisition and quality
+validation, feature engineering and chronological splitting, baseline implementation,
+wind-aware graph construction, GAT-GRU hyperparameter tuning, five-seed validation,
+and final documentation. Data acquisition and model development are verified for
+development data. Virtual-node estimation, explainability, held-out testing, and
+dashboard integration remain future or incomplete stages.
 
-The focused project scope improves schedule feasibility by allowing the team to concentrate on the most important technical components: data preparation, wind-aware graph construction, PM$_{2.5}$ forecasting, virtual-node estimation, explainability, and dashboard visualization. This phased approach helps ensure that a working prototype can be completed within the academic project timeline while still maintaining sufficient research depth.
+The focused scope improves schedule feasibility by allowing the team to concentrate
+on the most important technical components: data preparation, wind-aware graph
+construction, PM$_{2.5}$ forecasting, and transparent development validation.
 
 \section{Risk and Mitigation}
 The major risks of the project are related to data quality, station availability, missing values, weather-data mismatch, model complexity, virtual-node validation, and dashboard integration. These risks and their mitigation strategies are summarized in \cref{tab:risk_mitigation}.

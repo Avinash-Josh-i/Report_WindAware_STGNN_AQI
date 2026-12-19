@@ -1,48 +1,49 @@
 \chapter{CONCLUSION}
 
-%  WRITING GUIDELINES FOR CONCLUSION CHAPTER
-%  ==========================================
- The Conclusion chapter summarizes your project, highlights key achievements, discusses limitations,
- and suggests future work. It should provide closure to your report and leave readers with a clear
- understanding of what you accomplished and its significance.
+\section{Achievements}
 
-%  STRUCTURE TEMPLATE:
- \section{Achievements}
- \section{Limitations}
- \section{Future Work}
- \section{Final Remarks}
+This project developed a leakage-controlled PM$_{2.5}$ forecasting system for Kathmandu
+Valley using OpenAQ observations and Open-Meteo meteorological data. It implemented a
+Policy-B graph protocol with 41 context nodes and 39 supervised nodes, a dynamic
+wind-edge weight, a four-head EdgeGATv2, and a shared GRU temporal backbone. It also
+implemented persistence and diurnal baselines, expanding-window hyperparameter selection,
+five-seed training, seed ensembling, paired bootstrap comparisons, high-pollution
+analysis, and edge-sensitivity diagnostics.
 
-%  SUMMARY OF WORK:
+On development validation, the wind-dynamic GAT-GRU achieved 10.830
+\microgram/$\mathrm{m}^{3}$ RMSE at the primary 6-hour horizon, compared with 14.161
+\microgram/$\mathrm{m}^{3}$ for persistence. The static-distance and no-graph variants
+achieved 10.873 and 10.872 \microgram/$\mathrm{m}^{3}$, respectively. Thus, all neural
+architectures provided about 23\% skill over persistence, but the added graph and wind
+components did not produce a statistically supported improvement over simpler references.
 
-%  KEY ACHIEVEMENTS:
- Highlight major accomplishments:
-  Briefly recap the problem you addressed, your approach, and what you built. This should be
- 1-2 paragraphs summarizing the entire project without going into technical details.
+\section{Limitations}
 
- - Whether objectives were met
- - Performance metrics achieved
- - Novel contributions or innovations
- - Successful integration or deployment
- Be specific and quantitative where possible.
+The validation period was used for tuning and early stopping, so it provides optimistic
+in-sample model-selection evidence rather than an unbiased estimate of generalization.
+T1 and T2 were not used in this study. In addition, wind attributes are derived from
+reanalysis fields and may not fully represent valley-scale station conditions. The
+development graph contains limited node counts and coarse candidate-neighbour structure,
+and the edge-sensitivity test demonstrates weak dependence on wind-conditioned edges.
+Peak-event metrics, virtual-node estimation, explainability, and an operational
+dashboard remain incomplete.
 
-%  LIMITATIONS:
- Acknowledge limitations of your work honestly:
- - Technical constraints encountered
- - Performance limitations
- - Scope restrictions
- - Areas where further improvement is needed
+\section{Future Work}
 
- FUTURE WORK:
- Suggest concrete directions for extending your project:
- - Additional features that could be implemented
- - Performance improvements that could be made
- - Alternative approaches that could be explored
- - Scaling or deployment in real-world settings
- - Research questions that emerged from your work
+Future work should first perform the frozen T1/T2 test exactly once without further
+tuning. It should then improve spatial information using higher-resolution wind fields,
+better sensor coverage, or learned edge mechanisms. Graph ablations should separate
+neighbourhood size, distance decay, bearing, wind, and dynamic edge effects. A
+leave-one-station-out protocol can evaluate virtual-node estimation. Finally,
+SHAP, attention, uncertainty, peak-event, calibration, and dashboard components should
+be integrated and validated for real users.
 
-%  FINAL REMARKS:
- End with a brief statement about the significance of your work and its potential impact.
+\section{Final Remarks}
 
- LaTeX quick refs:
- - Keep conclusion concise; avoid introducing new results.
- - If referencing key results: point to earlier figures/tables via
+The project establishes a complete, reproducible forecasting pipeline and provides
+evidence that temporal neural forecasting can improve over persistence at short horizons.
+However, the present validation does not support a claim that the wind-aware graph
+improved the prediction accuracy over a matched no-graph model. The implementation
+therefore makes the scientific contribution of testing a plausible mechanism transparently
+and quantifying its null result. Final practical and scientific claims must wait for
+the frozen held-out evaluation.
