@@ -13,32 +13,23 @@
 
 \section{Description of Working Principle}
 
-The proposed system works as a wind-aware air quality forecasting and decision-support system for short-term PM$_{2.5}$ prediction. It combines air quality data, meteorological data, dynamic graph construction, spatio-temporal deep learning, explainability, and dashboard-based visualization. The overall working principle of the system is described in the following subsections.
+The system works as a wind aware air quality forecasting framework for short term PM$_{2.5}$ prediction. It combines air quality data, meteorological data, dynamic graph construction, and spatio-temporal deep learning, and is designed to be extended with explainability and dashboard based visualization. The working principle is described in the following subsections.
 
 \subsection{Study Area, Stations and Data Access Status}
 
-The initial study area for this project will be Kathmandu Valley, Nepal, covering major urban and semi-urban areas of Kathmandu, Lalitpur, and Bhaktapur. Kathmandu Valley is selected as the primary study area because it experiences high air pollution due to traffic emissions, construction activities, industrial sources, dust, seasonal variation, and its bowl-shaped geography, which can trap pollutants.
+The study area of this project is Kathmandu Valley, Nepal, covering urban and semi-urban areas of Kathmandu, Lalitpur, and Bhaktapur. 
 
-The implemented study uses selected air-quality monitoring stations within Kathmandu
-Valley, with historical PM$_{2.5}$ observations aligned to meteorological variables
-including wind speed, wind direction, temperature, humidity, pressure, and dew point.
-Automated station discovery identified 56 PM$_{2.5}$ sensors, of which 41 context nodes
-and 39 supervised nodes form the final Policy-B graph cohort. Nodes with insufficient
-overlapping coverage were excluded rather than treated as valid targets.
+Automated station discovery through the OpenAQ platform identified 56 PM$_{2.5}$ sensors within 25~km of central Kathmandu. Hourly PM$_{2.5}$ data were downloaded for all 56 sensors without failure, and hourly meteorological data were obtained for each station location from the Open-Meteo archive. After preprocessing, 51 sensors provided sufficient usable data as five sensors were excluded because they had no usable rows or fewer than 100 valid hourly records.
 
-For model development, each monitoring station is represented as a node in a graph.
-Relationships are implemented using the five nearest geographic neighbours, Haversine
-distance, station bearing, wind speed, and wind-direction alignment.
+Because the sensors were installed at different times, their monitoring periods differ considerably. To obtain a common time period in which the network operates together, the graph experiments use a core cohort (referred to as Policy-B) of 41 stations active from 26 November 2025. Of these, 39 stations are forecast targets and the remaining two have no PM$_{2.5}$ observations in the training period and act as context nodes only.
+
+Each monitoring station is represented as a node in a graph. Relationships between stations are defined by their nearest geographical neighbours, and each directed connection is weighted every hour using geographical distance, the bearing between stations, wind direction, and wind speed.
 
 \subsection{Dataset Description}
 
-The implemented graph dataset uses PM$_{2.5}$ concentration as the target variable and
-meteorological variables as input features. Wind components are represented by $u$ and
-$v$ rather than raw wind speed and direction alone. Temperature, humidity, pressure,
-dew point, and wind components are obtained from Open-Meteo. The spatial graph accounts
-for geographical proximity and time-varying wind alignment.
+The model ready dataset uses PM$_{2.5}$ concentration as the target variable and meteorological variables as input features. Temperature, relative humidity, dew point, surface pressure, wind speed, and wind direction are obtained from the Open-Meteo archive at hourly resolution. Wind speed and direction are particularly important for modeling the transport of airborne pollutants between stations. They are converted into eastward ($u$) and northward ($v$) wind components for the model and are also used to compute the wind aware edge weights.
 
-\Cref{tab:integrated_dataset_sample} presents the proposed structure of the integrated dataset. The values are illustrative examples included only to demonstrate the organization of the model-ready records.
+\Cref{tab:integrated_dataset_sample} presents the proposed structure of the integrated dataset. The values are illustrative examples included only to demonstrate the merged data organization.
 
 \begin{table}[H]
     \centering
@@ -86,137 +77,114 @@ for geographical proximity and time-varying wind alignment.
     \end{tabularx}
 \end{table}
 
-In \Cref{tab:integrated_dataset_sample}, PM$_{2.5}$ concentration is expressed in $\mu g/m^3$, relative humidity is expressed as a percentage, temperature and dew point are expressed in degrees Celsius, atmospheric pressure is expressed in hPa, wind speed is expressed in m/s, and wind direction is expressed in degrees. The displayed values are illustrative rather than actual observations.
+In \Cref{tab:integrated_dataset_sample}, PM$_{2.5}$ is expressed in $\mu$g/m$^3$, temperature in degrees Celsius, relative humidity (RH) as a percentage, surface pressure in hPa, wind speed (at 10~m) in km/h, and wind direction in degrees, measured as the direction from which the wind blows. Dew point and precipitation are also stored in each record but are not shown here.
 
 \subsection{Input Variables, Resolution and Prediction Target}
 
-The proposed model will use hourly air quality and meteorological observations from multiple monitoring stations. Let $N$ represent the number of monitoring stations and $F$ represent the number of input features. At each time step $t$, the observations are represented as a node feature matrix:
+The model uses hourly air quality and meteorological observations from all stations in the graph. Let $N$ represent the number of stations and $F$ the number of input features. At each time step $t$, the observations are represented as a node feature matrix:
 
 \begin{equation}
 X_t \in \mathbb{R}^{N \times F}
+\label{eq:node_features}
 \end{equation}
 
-where each row represents a monitoring station and each column represents a pollutant, meteorological, or temporal feature.
+wwhere each row represents a station and each column represents a pollutant, meteorological, or temporal feature. In the implemented system, $N = 41$ and each station has $F = 11$ features: PM$_{2.5}$, hour of day and month, each encoded as a sine cosine pair, temperature, relative humidity, surface pressure, and dew point and the wind components $u$ and $v$. Because low cost sensor data contain gaps, each feature is accompanied by a binary observed flag indicating whether the value was actually measured, giving 22 input channels per station and hour.
 
-To capture temporal patterns, the implemented model uses a sliding window of 24 hours.
-The primary forecasting horizon is 6 hours, with 1-, 12-, and 24-hour horizons also
-evaluated.
+The model reads a sliding window of the past 24 hours and forecasts PM$_{2.5}$ at four horizons, $h \in \{1, 6, 12, 24\}$ hours, with 6 hours as the primary horizon. For station $i$ and horizon $h$, the target value is denoted $y_i^{(t+h)}$ and the model prediction $\hat{y}_i^{(t+h)}$.
 
-The implemented input variables include historical PM$_{2.5}$, temperature, humidity,
-wind components $u$ and $v$, pressure, dew point, and cyclic encodings of hour and
-month. Binary observed flags indicate whether each input value is present.
-
-The primary prediction target is future PM$_{2.5}$ concentration at each monitoring station. For station $i$ and forecasting horizon $h$, the target value is represented as:
+Instead of predicting the absolute concentration directly, the model predicts the change in PM$_{2.5}$ relative to the current value, known as the residual target:
 
 \begin{equation}
-y_i^{(t+h)}
+r_i^{(h)}(t) = y_i^{(t+h)} - y_i^{(t)}
+\label{eq:residual_target}
 \end{equation}
 
-and the model prediction is represented as:
+The absolute forecast is then reconstructed by adding the predicted change to the current observation:
 
 \begin{equation}
-\hat{y}_i^{(t+h)}
+\hat{y}_i^{(t+h)} = y_i^{(t)} + \hat{r}_i^{(h)}(t)
+\label{eq:reconstruction}
 \end{equation}
 
-Therefore, the task is formulated as a regression problem, where the model learns to minimize the difference between actual and predicted PM$_{2.5}$ values across all stations and time steps. Although the model predicts numerical PM$_{2.5}$ values, air quality categories such as good, moderate, unhealthy, and hazardous will be generated later in the post-processing stage using standard AQI threshold values.
+This formulation removes differences in pollution level between stations, makes the persistence forecast the natural starting point (a predicted change of zero), and allows the model to focus on learning how pollution will evolve. All evaluation metrics are computed on the reconstructed absolute concentrations. The task is therefore a multi-horizon regression problem. Air quality categories such as good, moderate, and unhealthy can be derived from the predicted PM$_{2.5}$ values in a later post processing stage using standard AQI thresholds.
 
 \subsection{Data Preprocessing}
 
-The collected air quality and meteorological data undergo a preprocessing stage before being used for graph construction and model training. Since the data are obtained from multiple sources, including OpenAQ and Open-Meteo, preprocessing is necessary to ensure consistency, reliability, and compatibility across all monitoring stations and environmental variables.
+The air quality and meteorological data are obtained from two independent sources and therefore pass through an automated, multi-stage preprocessing pipeline before graph construction and model training. Each stage is validated automatically, and the pipeline can be rerun end to end from a single driver script.
 
-Air quality observations and meteorological records are first aligned according to their timestamps. Since the proposed system operates on hourly observations, all records are resampled and synchronized to a common hourly interval. For each monitoring station, PM$_{2.5}$, temperature, humidity, wind speed, wind direction, pressure, precipitation, and dew point measurements corresponding to the same timestamp are merged into a unified observation record. This temporal alignment ensures that all input variables represent the same environmental conditions at a given time step and prevents inconsistencies during model training.
+\textbf{Canonical hourly alignment and data cutoff.} PM$_{2.5}$ observations are converted into a canonical hourly layer in which each record represents one clock hour in Nepal time, labelled at the end of its measurement interval. Records that do not fall on a clock hour are removed, and duplicate timestamps and invalid intervals are checked for. The PM$_{2.5}$ records are then merged with the hourly meteorological records of the same station on the common hourly timeline. A strict data cutoff of 11 July 2026, 23:00 Nepal time is enforced during download, canonical alignment, and merging, so that no later observation can enter the study.
 
-The collected datasets are inspected for missing observations. Any missing values identified within the pollutant or meteorological variables are handled using appropriate interpolation techniques. Short gaps in continuous measurements are filled through linear interpolation, while larger missing segments may be removed if sufficient neighboring information is unavailable. This process helps preserve temporal continuity while reducing information loss caused by incomplete observations.
+\textbf{Quality control.} Instead of statistical outlier removal, two simple and causal quality rules are applied to PM$_{2.5}$, each using only information available up to the current hour. Values outside the physically plausible range of 0--1000~$\mu$g/m$^3$ are flagged, and values that end a run of six or more identical consecutive hourly readings are flagged as a stuck sensor. Flagged values are treated as missing. Because the rules use fixed thresholds, they cannot leak information from the validation or test periods.
 
-Environmental monitoring data may contain abnormal values caused by sensor malfunctions, communication errors, or measurement noise. Therefore, the dataset is examined for unrealistic or extreme observations. Basic statistical analysis and visualization techniques are used to identify potential outliers. Records containing physically impossible values, such as negative pollutant concentrations or invalid meteorological measurements, are removed or corrected according to data quality guidelines using either capping or log transformation.
+\textbf{Missing values.} Gaps in the sensor data are not filled by interpolation, because interpolation can use future observations and would create values the model might mistake for real measurements. Instead, missing inputs are set to zero after standardization, which corresponds to the training average, and the observed flag tells the model which values are real. Training targets are used only when the target station has complete PM$_{2.5}$ observations over the full 24-hour input window and a valid observation at the forecast time.
 
-The collected variables have different numerical ranges and units. To ensure stable neural network training, all numerical features are normalized before being supplied to the forecasting model. Min-Max normalization is applied to transform each feature into a common numerical range between 0 and 1. The normalized value of each feature is computed as:
-
-\begin{equation}
-X_{norm} = \frac{X - X_{min}}{X_{max} - X_{min}}
-\end{equation}
-
-where $X$ represents the original feature value, $X_{min}$ is the minimum observed value, and $X_{max}$ is the maximum observed value within the training dataset.
-
-After preprocessing and normalization, the sequential observations are converted into fixed-length temporal windows for forecasting. A sliding-window approach is used to construct input sequences from historical observations. For example, if a 24-hour look-back period is selected, the model receives historical PM$_{2.5}$ and meteorological observations from the previous 24 hours and predicts the PM$_{2.5}$ concentration for the next forecasting horizon.
-
-The final output of the preprocessing stage is a clean, synchronized, normalized, and temporally structured dataset containing station-wise pollutant and meteorological observations. These processed records are subsequently used for dynamic graph construction and spatio-temporal forecasting.
-
-\subsection{Wind-Aware Dynamic Graph Construction}
-
-The proposed system models air quality monitoring stations as a dynamic graph in order to capture spatial and meteorological dependencies among different locations within Kathmandu Valley. Unlike conventional static graphs that use only fixed geographical distance or historical correlation, the proposed approach constructs a wind-aware dynamic graph that adapts edge relationships based on time-varying meteorological conditions.
-
-Let the air quality monitoring network be defined as a graph:
+\textbf{Standardization.} The input variables have different units and ranges. To ensure stable neural network training, each feature is standardized using statistics computed from the training period only:
 
 \begin{equation}
-G_t = (V, E_t, A_t)
+X_{std} = \frac{X - \mu_{train}}{\sigma_{train}}
+\label{eq:standardization}
 \end{equation}
 
-where $V$ represents the set of monitoring stations, $E_t$ represents the set of edges at time $t$, and $A_t$ represents the adjacency matrix at time $t$. Each node $v_i \in V$ corresponds to a monitoring station and is associated with a feature vector:
+where $\mu_{train}$ and $\sigma_{train}$ are the mean and standard deviation of the feature over the training timestamps. 
+Standardization was preferred to Min-Max scaling because it is more robust to the heavy right tail of PM$_{2.5}$ concentrations. The residual targets are standardized separately for each forecast horizon, again using training data only.
+
+\textbf{Window construction.} After preprocessing, the hourly data are arranged into a three-dimensional array of 4,637 hours $\times$ 41 stations $\times$ 11 features for the development period. Fixed 24-hour input windows are then extracted with a sliding window approach. A window and its targets must lie entirely within a single data split, so no window crosses the boundary between training and validation data.
+
+The output of the preprocessing stage is a clean, synchronized, standardized, and leakage safe dataset that passed 28 automated validation checks and is used for graph construction and spatio-temporal forecasting.
+
+\subsection{Wind Aware Dynamic Graph Construction}
+
+The system models the monitoring stations as a directed graph whose edge weights change every hour with the wind. The graph at time $t$ is defined as:
 
 \begin{equation}
-X_i^t = [PM_{2.5}, Temperature, Humidity, WindSpeed, WindDirection, Pressure, DewPoint]
+G_t = (V, E, W_t)
+\label{eq:graph}
 \end{equation}
 
-An edge between two stations $i$ and $j$ is defined based on geographical distance, historical pollutant correlation, wind speed, and wind direction alignment. Thus, the edge weight is defined as a composite function:
+where $V$ is the set of stations, $E$ is a fixed set of directed candidate edges, and $W_t$ contains the edge weights at time $t$.
+
+\textbf{Candidate edges.} The Haversine distance between all pairs of stations is computed from their latitude and longitude. Each station is connected to its $K = 5$ nearest neighbours, if either station of a pair selects the other, the pair is connected, and each connected pair is represented by two directed edges, one in each direction. Restricted to the 41 Policy-B stations, this produces 204 directed candidate edges. In addition, each station receives a self-loop so that it always retains its own information. The resulting graph is connected, contains no isolated stations, and gives each station between three and seven neighbours (median five), with edge lengths between 0.30 and 5.01~km.
+
+\textbf{Distance factor.} Spatial proximity is modeled with an exponential decay:
 
 \begin{equation}
-A_{ij}^t = f_d(i,j) \cdot f_c(i,j) \cdot f_w(i,j,t)
+f_d(j,i) = \exp\left(-\frac{d_{ji}}{\lambda}\right)
+\label{eq:distance_factor}
 \end{equation}
 
-Spatial proximity between stations is modeled using normalized inverse distance:
+where $d_{ji}$ is the Haversine distance between stations $j$ and $i$, and $\lambda = 1.93$~km is the median candidate edge length, computed automatically from the station coordinates.
+
+\textbf{Wind aware edge weight.} The key feature of the graph is that the strength of each directed edge depends on whether the wind can carry air from the source station $j$ towards the target station $i$. The wind's transport direction is obtained by adding 180\textdegree{} to the reported wind direction, and $\delta$ denotes the angle between this transport direction and the bearing from $j$ to $i$. The wind weight of edge $j \rightarrow i$ at hour $t$ is:
 
 \begin{equation}
-f_d(i,j) = \exp\left(-\frac{d_{ij}}{\sigma_d}\right)
+w_{ji}(t) = \max(0, \cos\delta)\, \mathbb{I}[\delta < 90^\circ] \cdot \frac{v_j(t)}{v_j(t) + 5} \cdot \exp\left(-\frac{d_{ji}}{\lambda}\right)
+\label{eq:wind_weight}
 \end{equation}
 
-where $d_{ij}$ is the geographical distance between stations $i$ and $j$, and $\sigma_d$ is a scaling parameter controlling spatial decay.
+where $v_j(t)$ is the wind speed at the source station in km/h. The first factor is largest when the wind blows directly from $j$ towards $i$ and becomes zero when the wind blows sideways or in the opposite direction. The second factor increases with wind speed but saturates, so that very strong winds do not dominate. The third factor gives nearby stations more influence. The weight is set to zero when the wind is calm (below 0.5~km/h), and only wind observed up to hour $t$ is used, so no future information enters the graph.
 
-To capture long-term similarity in pollution patterns, historical correlation is computed as:
+At each hour, an edge is used only if both of its stations have valid input data. For comparison, a static distance graph is also constructed, in which every edge has the constant weight $f_d(j,i)$. A third configuration removes the graph entirely. These three configurations allow the contribution of the graph and of the wind information to be measured separately.
 
-\begin{equation}
-f_c(i,j) = \operatorname{corr}(PM_{2.5,i}, PM_{2.5,j})
-\end{equation}
+A PM$_{2.5}$ correlation edge feature was also considered during design.
 
-The key contribution of the proposed system is the incorporation of wind-driven pollutant transport. Wind influence is modeled as:
-
-\begin{equation}
-f_w(i,j,t) = \alpha \cdot \cos(\theta_{ij} - \theta_t) \cdot WS_t
-\end{equation}
-
-where $\theta_{ij}$ is the direction from station $i$ to station $j$, $\theta_t$ is the wind direction at time $t$, $WS_t$ is the wind speed at time $t$, and $\alpha$ is a scaling factor. This formulation increases influence when wind flows from one station toward another, decreases influence when wind flows in the opposite direction, and amplifies spatial propagation effects during stronger wind conditions.
-
-The final adjacency matrix is time-dependent and is updated at every time step to reflect changing meteorological conditions:
-
-\begin{equation}
-A_t =
-\begin{bmatrix}
-A_{11}^t & A_{12}^t & \cdots & A_{1n}^t \\
-A_{21}^t & A_{22}^t & \cdots & A_{2n}^t \\
-\vdots & \vdots & \ddots & \vdots \\
-A_{n1}^t & A_{n2}^t & \cdots & A_{nn}^t
-\end{bmatrix}
-\end{equation}
-
-The output of this module is the dynamic adjacency matrix $A_t$, the node feature matrix $X_t$, and the edge-weighted graph representation $G_t$. These outputs are subsequently used as input to the graph attention layer for spatial feature learning.
 
 \subsection{Virtual Node Construction for Unmonitored Locations}
 
-A key novelty of this project is the use of virtual nodes to estimate air pollution at locations where physical air quality monitoring stations are not available. In real-world settings, monitoring stations are limited and cannot represent every road, neighborhood, or residential area. To address this limitation, the proposed system will allow selected map locations to be represented as virtual nodes within the graph.
+Estimating air pollution at locations without monitoring stations is a planned extension of this project for the next phase. Monitoring stations are limited and cannot represent every road, neighbourhood, or residential area. The system is therefore designed so that selected map locations can be added to the graph as virtual nodes.
 
-A virtual node represents an unmonitored geographic location selected from the map. Unlike physical stations, this node does not have direct sensor readings. Therefore, its initial feature values will be estimated using information from nearby monitoring stations. For a completely new virtual location, edge construction will use only information genuinely available at deployment time, including coordinates, distance, meteorological conditions, and optional static geographical attributes. Historical PM2.5 correlation will not be used because the virtual location has no pollutant observations. During training, randomly masked real stations will be treated as virtual nodes so that the model learns to infer node representations without using their PM2.5 history. Stations that are closer or located along the wind flow direction will be assigned stronger influence.
+A virtual node represents an unmonitored geographic location. Unlike a physical station, it has no PM$_{2.5}$ readings, so its connections will be built only from information genuinely available at that location: coordinates, distances to nearby stations, and meteorological conditions. PM$_{2.5}$ correlation cannot be used because the location has no pollutant observations. Stations that are closer or located upwind will be assigned stronger influence, using the same wind aware weighting equation.
 
-Formally, if there are $N$ real monitoring stations and $V$ virtual nodes, the graph is expanded as:
+Formally, if there are $N$ real stations and $V$ virtual nodes, the graph is expanded to:
 
 \begin{equation}
 N' = N + V
+\label{eq:virtual_nodes}
 \end{equation}
 
-where $N'$ is the total number of real and virtual nodes in the graph. The model then performs prediction over both physical monitoring stations and virtual nodes.
+where $N'$ is the total number of real and virtual nodes. The model then produces estimates for both physical stations and virtual locations, enabling a more continuous pollution map.
 
-The virtual node mechanism enables the system to estimate PM$_{2.5}$ concentration at unmonitored locations and generate a more continuous air pollution map. This is useful for identifying pollution patterns in areas without sensors and for improving the practical usability of the forecasting system.
+The approach will be validated with a leave-one-station-out strategy: one real station is temporarily treated as a virtual node, its PM$_{2.5}$ values are hidden from the model, and the predicted values are compared with its actual readings. Inverse distance weighting (IDW) will serve as the spatial baseline for this experiment.
 
-To validate this approach, a leave-one-station-out strategy may be used. In this method, one real station is temporarily treated as a virtual node, and its actual PM$_{2.5}$ values are hidden from the model during prediction. The predicted values are then compared with the actual station readings. This allows the performance of virtual-node-based prediction to be evaluated even when real ground truth is not available for completely unmonitored locations.
 
 \subsection{Spatio-Temporal Forecasting Model}
 
