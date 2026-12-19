@@ -188,33 +188,44 @@ The approach will be validated with a leave-one-station-out strategy: one real s
 
 \subsection{Spatio-Temporal Forecasting Model}
 
-The proposed system employs a hybrid Graph Attention Network and Gated Recurrent Unit architecture to model both spatial and temporal dependencies in air quality data. This combination enables the model to capture pollutant interactions across monitoring stations as well as temporal variations over time.
+The system uses a hybrid Graph Attention Network and Gated Recurrent Unit (GAT-GRU) architecture to model both spatial and temporal dependencies. The graph attention component mixes information between neighbouring stations at each hour, and the GRU learns how each station's state evolves over the 24-hour input window.
 
-In addition to forecasting PM$_{2.5}$ at physical monitoring stations, the model will also support prediction at virtual nodes. These virtual nodes represent unmonitored map locations and are connected to the existing station graph using wind-aware spatial relationships. This allows the GAT-GRU model to estimate pollution levels beyond the available sensor network.
-
-At each time step $t$, the model receives a node feature matrix:
+\textbf{Input projection.} At each hour, the 22 input values of each station are mapped to a 64-dimensional embedding by a learnable linear layer:
 
 \begin{equation}
-X_t \in \mathbb{R}^{N \times F}
+h_i^t = W_{in}\, x_i^t + b_{in}
+\label{eq:input_projection}
 \end{equation}
 
-and a dynamic adjacency matrix:
+\textbf{Graph attention layer.} Spatial influence is learned by an edge aware graph attention layer based on GATv2. For a target station $i$ and an incoming edge from station $j$ (including the self-loop), an attention score is computed that combines the information of both stations and the edge attribute $a_{ji}(t)$, which is the wind weight $w_{ji}(t)$ in the wind dynamic model:
 
 \begin{equation}
-A_t \in \mathbb{R}^{N \times N}
+e_{ji}^t = \mathbf{a}^{\top} \,\mathrm{LeakyReLU}\left( W_s h_j^t + W_d h_i^t + W_e\, a_{ji}(t) \right)
+\label{eq:attention_logit}
 \end{equation}
 
-where $N$ represents the number of monitoring stations and $F$ represents the number of input features per station. The adjacency matrix is generated from the wind-aware graph using factors such as geographical distance, wind direction, wind speed, and pollutant similarity.
-
-The Graph Attention Network captures spatial influence between monitoring stations. For each station $i$, the GAT layer aggregates information from neighboring stations using attention weights:
+Scores of edges whose stations lack valid data are masked out. The remaining scores are normalized with a softmax over all incoming edges of station $i$:
 
 \begin{equation}
-h_i^t = \sigma \left( \sum_{j \in \mathcal{N}(i)} \alpha_{ij}^t W x_j^t \right)
+\alpha_{ji}^t = \frac{\exp(e_{ji}^t)}{\sum_{k \in \mathcal{N}(i) \cup \{i\}} \exp(e_{ki}^t)}
+\label{eq:attention_softmax}
 \end{equation}
 
-where $x_j^t$ is the feature vector of neighboring station $j$, $W$ is a learnable weight matrix, $\alpha_{ij}^t$ is the attention coefficient, $\mathcal{N}(i)$ represents the neighboring stations of station $i$, and $\sigma$ is a non-linear activation function. The attention coefficient $\alpha_{ij}^t$ shows how much influence station $j$ has on station $i$ at time $t$. This also supports model explainability because the learned attention weights can help identify which nearby stations contribute most to a prediction.
+and the information from all neighbours is aggregated as a weighted sum:
 
-The wind-aware adjacency matrix determines the valid directed edges and provides an edge attribute representing physical transport plausibility. The GAT subsequently learns data-driven attention over these permitted edges. Thus, the wind-aware weight acts as a physical prior, while the attention coefficient represents the model’s learned importance. In implementation, the wind-aware edge weight will either be concatenated with the attention input or used to modulate the pre-softmax attention score. These two configurations will be compared experimentally.
+\begin{equation}
+h_i'^{\,t} = W_o \sum_{j \in \mathcal{N}(i) \cup \{i\}} \alpha_{ji}^t\, W_s h_j^t
+\label{eq:attention_aggregation}
+\end{equation}
+
+The layer uses four attention heads in parallel. The aggregated information is added to the station's original embedding through a residual connection, followed by layer normalization:
+
+\begin{equation}
+H_i^t = \mathrm{LayerNorm}\left( h_i^t + \mathrm{Dropout}\left(\mathrm{ELU}(h_i'^{\,t})\right) \right)
+\label{eq:gat_update}
+\end{equation}
+
+The attention coefficient $\alpha_{ji}^t$ indicates how much station $j$ contributes to station $i$ at time $t$. In this design, the wind weight acts as a physical prior that enters the attention score as an input feature, the model learns how strongly to use it. The same layer, with shared weights, is applied to each of the 24 hours.
 
 \begin{figure}[H]
     \centering
@@ -223,25 +234,14 @@ The wind-aware adjacency matrix determines the valid directed edges and provides
     \label{fig:spatial_modeling}
 \end{figure}
 
-The spatial output of the GAT layer is represented as:
+\textbf{Temporal modeling.} The spatially mixed embeddings of each station over the 24-hour window, $H_i^{t-23}, \ldots, H_i^{t}$, are processed in order by a GRU with 64 hidden units. Its hidden state is updated at every hour:
 
 \begin{equation}
-H_t = GAT(X_t, A_t)
+z_i^t = \mathrm{GRU}\left(H_i^t, z_i^{t-1}\right)
+\label{eq:gru}
 \end{equation}
 
-To capture temporal dependencies, the spatial embeddings from multiple previous time steps are passed into a GRU network. For an input window of length $L$, the GRU processes:
-
-\begin{equation}
-H_{t-L+1:t}
-\end{equation}
-
-The hidden state is updated as:
-
-\begin{equation}
-z_t = GRU(H_t, z_{t-1})
-\end{equation}
-
-where $H_t$ is the spatial embedding at time $t$, and $z_t$ is the hidden state that captures temporal evolution. This allows the model to learn short-term pollution changes, delayed meteorological effects, and temporal persistence in PM$_{2.5}$ concentration.
+where $z_i^t$ is the hidden state that summarizes the station's recent evolution. This allows the model to learn short term pollution changes, the daily pollution cycle, delayed meteorological effects, and temporal persistence.
 
 \begin{figure}[H]
     \centering
@@ -250,25 +250,25 @@ where $H_t$ is the spatial embedding at time $t$, and $z_t$ is the hidden state 
     \label{fig:temporal_modeling}
 \end{figure}
 
-The final hidden representation from the GRU is passed through a fully connected regression layer to predict future PM$_{2.5}$ concentration at each station:
+\textbf{Multi-horizon output.} The final hidden state is passed through a linear layer that predicts the residual change for all four horizons at once:
 
 \begin{equation}
-\hat{y}_{t+h} = W_o z_t + b
+\hat{\mathbf{r}}_i(t) = W_r\, z_i^t + b_r, \qquad \hat{\mathbf{r}}_i(t) \in \mathbb{R}^{4}
+\label{eq:output}
 \end{equation}
 
-where $\hat{y}_{t+h}$ is the predicted PM$_{2.5}$ concentration after horizon $h$, and $h \in \{1, 6, 12, 24\}$. The one-hour horizon represents the single-step forecasting case, while 6, 12, and 24-hour horizons are used for multi-horizon forecasting. The overall architecture can be summarized as input features, wind-aware graph construction, GAT layer, GRU layer, and regression output.
+and the absolute forecasts are reconstructed with reconstruction equation. The model is trained with a masked mean squared error loss on the standardized residuals, averaged over valid targets and weighted equally across the four horizons, using the Adam optimizer with early stopping on the 6-hour validation error.
+
+Three model variants share exactly this architecture and differ only in the spatial layer: the wind dynamic GAT-GRU uses the hourly wind weights $w_{ji}(t)$, the static distance GAT-GRU uses the constant distance weights $f_d(j,i)$, and the no graph GRU removes the attention layer, so each station uses only its own history. This controlled design isolates the effect of the graph and of the wind information.
 
 \subsection{Explainability Module}
 
-The proposed system includes an explainability module to help interpret the predictions generated by the wind-aware spatio-temporal forecasting model. Since the model uses GAT and GRU layers, the explanation focuses on spatial influence, feature contribution, and temporal importance.
+Explainability is planned as part of the next phase, building on the implemented model. The explanation will cover spatial influence, feature contribution, and temporal importance.
 
-Spatial explainability is obtained from the attention weights learned by the GAT layer. For a target station or virtual node, the attention coefficient $\alpha_{ij}$ shows how much neighboring station $j$ contributes to the prediction at node $i$. These attention values help identify the most influential stations, possible pollutant movement direction, and the effect of wind-aware graph connections. This is especially useful when estimating PM$_{2.5}$ at virtual nodes, as it can show which real monitoring stations influenced the predicted value.
+Spatial explainability will use the attention coefficients $\alpha_{ji}$ of the graph attention layer to show which neighbouring stations contributed most to a forecast and whether these stations are plausible upwind sources. Feature level explainability will be analyzed with SHAP to quantify how much each input variable, such as historical PM$_{2.5}$, wind, temperature, humidity, and time of day, contributes to a prediction. Temporal interpretability will examine which parts of the 24-hour input window most influence the forecast.
 
-Feature-level explainability will be analyzed using SHAP or similar feature importance methods. This will help identify how much each input variable, such as historical PM$_{2.5}$, wind speed, wind direction, temperature, humidity, pressure, dew point, and temporal features, contributes to the final prediction. This allows the system to explain why a predicted pollution value is high or low.
+A first interpretability analysis has already been carried out in the current phase: an edge sensitivity diagnostic, in which the edge inputs of the trained models are altered to measure how strongly the forecasts depend on the wind weights and on neighbouring stations (\Cref{chap:results}). The explanation outputs will be presented through station influence maps, attention based graph plots, feature importance charts, and timeseries plots.
 
-Temporal interpretability will be studied by analyzing how different historical time windows affect the forecast. Since the GRU learns from past observations, this analysis helps understand whether the prediction is mainly influenced by recent pollution spikes, delayed weather effects, or persistent pollution patterns.
-
-The explainability outputs will be presented through visualizations such as station influence maps, attention-based graph plots, feature importance charts, and time-series plots. These explanations will make the model more transparent and useful for air quality monitoring, pollution interpretation, and decision support.
 
 \clearpage
 \begin{samepage}
@@ -277,7 +277,7 @@ The explainability outputs will be presented through visualizations such as stat
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}[
-        node distance=8mm,
+        node distance=7mm,
         startstop/.style={
             ellipse,
             draw,
@@ -289,7 +289,15 @@ The explainability outputs will be presented through visualizations such as stat
             rectangle,
             draw,
             align=center,
-            minimum width=8.2cm,
+            minimum width=8.6cm,
+            minimum height=8mm
+        },
+        planned/.style={
+            rectangle,
+            draw,
+            dashed,
+            align=center,
+            minimum width=8.6cm,
             minimum height=8mm
         },
         arrow/.style={->, thick}
@@ -298,35 +306,35 @@ The explainability outputs will be presented through visualizations such as stat
         % Nodes
         \node[startstop] (start) {Start};
 
-        \node[process, below=of start] (collect) {Collect air quality and meteorological data};
-        \node[process, below=of collect] (clean) {Clean missing and inconsistent values};
-        \node[process, below=of clean] (align) {Align station data by timestamp};
-        \node[process, below=of align] (graph) {Construct wind-aware dynamic graph};
-        \node[process, below=of graph] (window) {Create input time windows};
-        \node[process, below=of window] (train) {Train baseline and GAT-GRU models};
-        \node[process, below=of train] (predict) {Predict future pollutant levels};
-        \node[process, below=of predict] (evaluate) {Evaluate regression};
-        \node[process, below=of evaluate] (explain) {Generate prediction explanations};
-        \node[process, below=of explain] (display) {Display results on dashboard};
+        \node[process, below=of start] (collect) {Collect PM$_{2.5}$ (OpenAQ) and weather data (Open-Meteo)};
+        \node[process, below=of collect] (align) {Build canonical hourly data and apply data cutoff};
+        \node[process, below=of align] (clean) {Merge, validate and apply quality rules};
+        \node[process, below=of clean] (graph) {Construct wind-aware dynamic graph};
+        \node[process, below=of graph] (window) {Create 24-hour windows and multi-horizon targets};
+        \node[process, below=of window] (train) {Train baselines and GAT-GRU variants};
+        \node[process, below=of train] (evaluate) {Evaluate and compare on validation data};
+        \node[planned, below=of evaluate] (test) {Final evaluation on held-out test periods};
+        \node[planned, below=of test] (explain) {Generate explanations and virtual-node estimates};
+        \node[planned, below=of explain] (display) {Display results on dashboard};
 
         \node[startstop, below=of display] (end) {End};
 
         % Arrows
         \draw[arrow] (start) -- (collect);
-        \draw[arrow] (collect) -- (clean);
-        \draw[arrow] (clean) -- (align);
-        \draw[arrow] (align) -- (graph);
+        \draw[arrow] (collect) -- (align);
+        \draw[arrow] (align) -- (clean);
+        \draw[arrow] (clean) -- (graph);
         \draw[arrow] (graph) -- (window);
         \draw[arrow] (window) -- (train);
-        \draw[arrow] (train) -- (predict);
-        \draw[arrow] (predict) -- (evaluate);
-        \draw[arrow] (evaluate) -- (explain);
+        \draw[arrow] (train) -- (evaluate);
+        \draw[arrow] (evaluate) -- (test);
+        \draw[arrow] (test) -- (explain);
         \draw[arrow] (explain) -- (display);
         \draw[arrow] (display) -- (end);
 
     \end{tikzpicture}
 
-    \caption{Proposed air quality forecasting workflow}
+    \caption{Air quality forecasting workflow (dashed steps are planned for the next phase)}
     \label{fig:air_quality_flowchart}
 \end{figure}
 \end{samepage}
@@ -352,27 +360,35 @@ The explainability outputs will be presented through visualizations such as stat
         \hline
 
         Deep Learning &
-        PyTorch, PyTorch Geometric, SHAP \\
+        PyTorch (edge aware graph attention layer implemented directly in PyTorch) \\
         \hline
 
         Forecasting Models &
-        Persistence model, linear/tree regression, GRU, GAT-GRU \\
+        Persistence, diurnal persistence, Ridge regression, Random Forest, XGBoost, LSTM, GRU, static-distance and wind-dynamic GAT-GRU \\
         \hline
 
         Data Sources &
         OpenAQ, Open-Meteo \\
         \hline
 
-        Backend &
-        FastAPI, Representational State Transfer (REST) services \\
+        Visualization &
+        Matplotlib \\
         \hline
 
-        Frontend &
-        React, Leaflet or Mapbox, Recharts \\
+        Testing &
+        pytest, automated dataset validation checks \\
         \hline
 
         Database and Storage &
-        PostgreSQL, CSV/Parquet files, local storage for datasets, models, and experiment logs \\
+        CSV and compressed NumPy files; local storage for datasets, models, and experiment logs \\
+        \hline
+
+        Version Control &
+        Git, GitHub \\
+        \hline
+
+        Planned (next phase) &
+        SHAP for explainability; FastAPI and REST services for the backend; React with Leaflet or Mapbox and Recharts for the dashboard \\
         \hline
 
         Deployment &
@@ -385,37 +401,43 @@ The explainability outputs will be presented through visualizations such as stat
 
 \subsection{Evaluation Metrics}
 
-The project will evaluate forecasting models using regression metrics and horizon-wise error analysis. The proposed GAT-GRU model will be compared with baseline models to check whether dynamic graph learning improves forecasting accuracy.
+The models are evaluated with regression metrics computed separately for each forecast horizon on the reconstructed absolute PM$_{2.5}$ concentrations, where $y_i$ is the observed and $\hat{y}_i$ the predicted value. The pooled root mean squared error at the 6-hour horizon is the primary metric.
 
-Mean Absolute Error (MAE) measures the average absolute prediction error in PM$_{2.5}$ values:
+Mean Absolute Error (MAE) measures the average absolute prediction error:
 
 \begin{equation}
 MAE = \frac{1}{n} \sum_{i=1}^{n} |y_i - \hat{y}_i|
+\label{eq:mae}
 \end{equation}
 
-Root Mean Squared Error (RMSE) penalizes large errors more strongly and is useful for evaluating pollution spikes:
+Root Mean Squared Error (RMSE) penalizes large errors more strongly and is therefore sensitive to pollution spikes:
 
 \begin{equation}
 RMSE = \sqrt{\frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2}
+\label{eq:rmse}
 \end{equation}
 
-Mean Absolute Percentage Error (MAPE) measures prediction error in percentage form:
-
-\begin{equation}
-MAPE = \frac{1}{n} \sum_{i=1}^{n} \left|\frac{y_i - \hat{y}_i}{y_i}\right| \times 100
-\end{equation}
-
-The $R^2$ score shows how well the model explains variation in PM$_{2.5}$ concentration:
+The $R^2$ score shows how much of the variation in PM$_{2.5}$ the model explains:
 
 \begin{equation}
 R^2 = 1 - \frac{\sum (y_i - \hat{y}_i)^2}{\sum (y_i - \bar{y})^2}
+\label{eq:r2}
 \end{equation}
 
-Bias indicates whether the model generally overpredicts or underpredicts:
+Bias indicates whether the model generally overpredicts (positive) or underpredicts (negative):
 
 \begin{equation}
-Bias = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)
+Bias = \frac{1}{n} \sum_{i=1}^{n} (\hat{y}_i - y_i)
+\label{eq:bias}
 \end{equation}
 
+Skill relative to persistence measures the fractional improvement over the simple persistence forecast:
+
+\begin{equation}
+Skill = 1 - \frac{RMSE_{model}}{RMSE_{persistence}}
+\label{eq:skill}
+\end{equation}
+
+Mean absolute percentage error was not used because some observed PM$_{2.5}$ values are zero or close to zero, which makes percentage errors unstable
 
 Explainability will be assessed qualitatively by inspecting whether important stations, weather factors, and time windows are consistent with wind direction, distance, and pollutant history. The dashboard will be evaluated based on whether it can clearly present forecasts, AQI categories, spatial maps, explanation visualizations, and what-if scenario comparisons.
