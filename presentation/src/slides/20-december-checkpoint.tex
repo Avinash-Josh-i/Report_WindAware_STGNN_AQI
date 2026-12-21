@@ -1,0 +1,400 @@
+\begin{frame}[plain]
+    \vspace{0.12cm}
+    \begin{center}
+        {\fontsize{21}{25}\selectfont\bfseries WIND-AWARE SPATIO-TEMPORAL\par}
+        {\fontsize{21}{25}\selectfont\bfseries GRAPH NEURAL NETWORK FOR\par}
+        {\fontsize{21}{25}\selectfont\bfseries AIR QUALITY FORECASTING\par}
+    \end{center}
+    \vspace{0.28cm}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.64\textwidth}
+            {\fontsize{14}{17}\selectfont\bfseries Team Members\par}
+            \vspace{0.08cm}
+            {\fontsize{10.5}{13}\selectfont
+            Aman Singh (THA079BCT002)\par
+            Avinash Joshi (THA079BCT007)\par
+            Kaushik Rayamajhi (THA079BCT018)\par
+            Nirika Lamichhane (THA079BCT024)\par}
+        \column{0.34\textwidth}
+            {\fontsize{14}{17}\selectfont\bfseries Supervised by\par}
+            \vspace{0.08cm}
+            {\fontsize{12}{15}\selectfont Er. Suwarna Lingden\par}
+    \end{columns}
+    \vfill
+    \begin{center}
+        {\fontsize{12}{14}\selectfont Department of Electronics and Computer Engineering\par}
+        {\fontsize{12}{14}\selectfont Institute of Engineering, Thapathali Campus\par}
+        {\fontsize{12}{14}\selectfont December 2026\par}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Presentation Outline}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.52\textwidth}
+            \fontsize{16}{21}\selectfont
+            \begin{itemize}
+                \setlength{\itemsep}{0.12cm}
+                \item Motivation
+                \item Introduction
+                \item Objectives
+                \item Scope of Project
+                \item Project Applications
+                \item Methodology
+            \end{itemize}
+        \column{0.46\textwidth}
+            \fontsize{16}{21}\selectfont
+            \begin{itemize}
+                \setlength{\itemsep}{0.12cm}
+                \item Results
+                \item Analysis
+                \item Future Enhancements
+                \item Conclusion
+                \item References
+            \end{itemize}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Motivation}
+    \begin{itemize}
+        \item Valley topography can trap pollution.
+        \item Sources and concentrations vary across locations.
+        \item Wind can shift influence between monitoring stations.
+        \item Monitoring coverage remains spatially sparse.
+        \item Kathmandu air quality varies seasonally and spatially.
+        \item Forecasts need temporal context and spatial evidence.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Introduction}
+    \begin{itemize}
+        \item Kathmandu Valley air quality varies over time and between monitoring stations.
+        \item This project forecasts hourly station-level PM$_{2.5}$ from recent station and weather data.
+        \item GAT-GRU combines spatial relationships with temporal patterns.
+        \item Wind-conditioned edges are compared with static-graph and no-graph baselines.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Objectives}
+    \begin{enumerate}
+        \item To build a wind-aware dynamic graph from PM$_{2.5}$ and meteorological data, incorporating distance, correlation, wind factors, and virtual nodes for spatial modeling.
+        \item To develop and evaluate GAT-GRU and baseline forecasting models for PM$_{2.5}$, with an explainable dashboard showing forecasts, Air Quality Index (AQI), spatial patterns, virtual nodes, and model insights.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Scope of Project}
+    \begin{itemize}
+        \item Study area: Kathmandu Valley, Nepal.
+        \item Input: previous 24 hours of station and weather data.
+        \item Target: hourly station-level PM$_{2.5}$ concentration.
+        \item Primary comparison horizon: six hours.
+        \item AQI categories and dashboard remain future work.
+        \item Research prototype, not an official warning system.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Project Applications}
+    \begin{itemize}
+        \item Explore short-term pollution trends across stations.
+        \item Compare temporal and spatial forecast signals.
+        \item Support future public environmental information tools.
+        \item Study wind-aware station relationships.
+        \item Validate before any operational or health guidance.
+        \item Pollution estimates for unmonitored neighbourhoods
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Data Coverage and Quality Checks}
+    \centering
+    \fontsize{14}{17}\selectfont
+    \renewcommand{\arraystretch}{1.5}
+    \begin{tabular}{|c|c|c|c|}
+        \hline
+        \textbf{56} & \textbf{51} & \textbf{41} & \textbf{39} \\
+        \hline
+        sensors & usable & context & supervised \\
+        discovered & sensors & nodes & target nodes \\
+        \hline
+    \end{tabular}
+    \vspace{0.55cm}
+    \begin{itemize}
+        \item Policy-B graph: 204 directed candidates plus 41 self-loops.
+        \item 28 dataset checks passed before model evaluation.
+        \item T1/T2 held-out periods were not loaded or scored.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{System Block Diagram}
+    \centering
+    \includegraphics[height=0.83\textheight,width=0.98\textwidth,keepaspectratio]
+        {src/images/system_block_diagram_final.png}
+\end{frame}
+
+\begin{frame}{Methodology}
+    \begin{itemize}
+        \item Data sources OpenAQ observations, Open-Meteo weather, and station metadata.
+        \item Align records hourly, handle missing values and outliers, then normalize features.
+        \item Construct 24-hour input windows from 11 features and 11 observation flags.
+        \item Run 28 dataset checks before model training and evaluation.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Methodology}
+    \begin{itemize}
+        \item Represent 41 stations: 39 supervised targets and 2 context-only nodes.
+        \item Build a five nearest neighbour union with 204 directed candidates and self-loops.
+        \item Compute dynamic edge attributes from wind alignment, wind speed, and distance decay.
+        \item Update the station graph at each of the 24 hourly input steps.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Methodology}
+    \begin{itemize}
+        \item GAT attention aggregates spatial information; a GRU summarizes the 24-step history.
+        \item Forecast residuals for 1, 6, 12, and 24 hours and add them to current PM$_{2.5}$.
+        \item Compare wind-dynamic GAT-GRU with static-distance GAT-GRU, no-graph GRU, and persistence baselines.
+        \item The diagram's explainability, dashboard, and AQI-category blocks are future extensions, not part of the evaluated implementation.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Policy-B Station Graph}
+    \begin{columns}[T,onlytextwidth]
+        \column{0.48\textwidth}
+            \centering
+            \includegraphics[height=0.65\textheight,keepaspectratio]
+                {../report/src/images/figures/fig03_graph_map.png}
+        \column{0.50\textwidth}
+            \begin{itemize}
+                \item Blue: 39 supervised stations.
+                \item Orange: 2 context-only stations.
+                \item Candidate edges use a five-neighbour union.
+                \item 204 directed candidates plus self-loops.
+                \item Context nodes provide spatial inputs, not targets.
+            \end{itemize}
+    \end{columns}
+    \vspace{-0.1cm}
+\end{frame}
+
+\begin{frame}{How Wind Shapes Edge Attributes}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.55\textheight,keepaspectratio]
+        {../report/src/images/figures/fig04_wind_weight_factors.png}
+    \begin{center}
+        \fontsize{11}{13}\selectfont
+        $w_{ij}(t)=\max(0,\cos\delta_{ij})
+        \frac{v_i}{v_i+5}\exp(-d_{ij}/1.93\,\mathrm{km})$\\
+        Wind is an attention edge feature, not a direct message gate.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Training and Implementation}
+    \begin{itemize}
+        \item 22 channels: 11 features and 11 observation flags.
+        \item Shared graph encoder, GRU hidden size 64.
+        \item Four residual forecasts: 1, 6, 12, and 24 hours.
+        \item Five seeds, ensemble prediction is the seed mean.
+        \item Masked loss and validation-based early stopping.
+        \item CPU-only PyTorch implementation; 14 model tests passed.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{GAT GRU Architecture}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.57\textheight,keepaspectratio]
+        {src/images/gat_gru_architecture_updated.png}
+    \vspace{0.12cm}
+    \begin{center}
+        \fontsize{12}{14}\selectfont
+        Spatial updates run hourly, the GRU summarizes 24 steps per station.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Evaluation Protocol}
+    \begin{itemize}
+        \item Development validation: May 4 to June 7, 2026.
+        \item T1 and T2 are held out and remain unscored.
+        \item Five neural seeds are averaged for reported predictions.
+        \item Models use common valid targets for fair comparison.
+        \item Primary horizon: six hours, errors in $\mu$g/m$^3$.
+    \end{itemize}
+    \vspace{0.25cm}
+    \begin{center}
+        \fontsize{12}{14}\selectfont
+    \end{center}
+\end{frame}
+
+\begin{frame}{Compared Models and Baselines}
+    \centering
+    \fontsize{12}{15}\selectfont
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|l|l|}
+        \hline
+        \textbf{Model} & \textbf{What changes?} \\
+        \hline
+        Wind-dynamic GAT-GRU & Wind-conditioned edge attributes \\
+        Static-distance GAT-GRU & Distance-only edge attributes \\
+        No-graph GRU & Temporal model without message passing \\
+        Persistence & Latest observed PM$_{2.5}$ carried forward \\
+        Diurnal persistence & Same station and hour on previous day \\
+        \hline
+    \end{tabular}
+    \vspace{0.35cm}
+    \begin{center}
+        \fontsize{11}{13}\selectfont
+        Lower RMSE is better, matched validation targets. Related graph-recurrent work.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Results}
+    \centering
+    \textbf{Six-hour validation metrics}\par
+    \vspace{0.08cm}
+    \fontsize{11}{13}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{|l|r|r|r|r|}
+        \hline
+        \textbf{Model} & \textbf{RMSE} & \textbf{MAE} & \textbf{Bias} & \textbf{$R^2$} \\
+        \hline
+        Wind-dynamic GAT-GRU & 10.830 & 7.881 & $-1.21$ & 0.365 \\
+        Static-distance GAT-GRU & 10.873 & 7.895 & $-0.78$ & 0.360 \\
+        No-graph GRU & 10.872 & 7.945 & $-1.39$ & 0.360 \\
+        Persistence & 14.161 & 10.736 & 0.00 & $-0.085$ \\
+        Diurnal persistence & 11.800 & 8.609 & 0.69 & 0.246 \\
+        \hline
+    \end{tabular}
+    \vspace{0.08cm}
+    \includegraphics[width=0.78\textwidth,height=0.34\textheight,keepaspectratio]
+        {../report/src/images/figures/fig10_rmse_by_horizon.png}
+    \par
+    \fontsize{10}{12}\selectfont
+    Neural models beat persistence, but not the stronger diurnal baseline at six hours.
+\end{frame}
+
+\begin{frame}{Results}
+    \centering
+    \includegraphics[width=0.76\textwidth]
+        {../report/src/images/figures/fig15_actual_vs_predicted_scatter.png}
+    \par
+    \fontsize{9.5}{11}\selectfont
+    Forecasts flatten below the 1:1 line at high observed concentrations.
+    \vspace{0.04cm}
+    \par
+    \textbf{High-pollution subset}\par
+    \fontsize{9.5}{11}\selectfont
+    \renewcommand{\arraystretch}{1.05}
+    \begin{tabular}{|l|r|r|}
+        \hline
+        \textbf{Model} & \textbf{RMSE} & \textbf{Bias} \\
+        \hline
+        Wind GAT-GRU & 14.88 & $-10.36$ \\
+        Static GAT-GRU & 14.40 & $-9.57$ \\
+        No-graph GRU & 15.38 & $-10.84$ \\
+        Persistence & 17.91 & -- \\
+        Diurnal pers. & 17.53 & -- \\
+        \hline
+    \end{tabular}
+    \par
+    \fontsize{9}{10}\selectfont
+    801 six-hour targets above 55.5 $\mu$g/m$^3$; all neural models underpredict.
+\end{frame}
+
+\begin{frame}{Analysis: What the Results Mean}
+    \begin{itemize}
+        \item Wind GAT-GRU cuts six-hour error by 23.5\% versus persistence.
+        \item It learns the daily cycle that basic persistence misses.
+        \item High-pollution error drops from 17.9 to 14.9 $\mu$g/m$^3$.
+        \item Five seeds give stable, reproducible results.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Analysis: Results vs Expectations}
+    \centering
+    \vfill
+    \fontsize{9.5}{11}\selectfont
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|p{0.29\textwidth}|p{0.24\textwidth}|p{0.33\textwidth}|}
+        \hline
+        \textbf{Expected} & \textbf{Observed (6 h)} & \textbf{Meaning} \\
+        \hline
+        Beat persistence & Yes, $-23.5\%$ & Forecasting goal met \\
+        Graph beats no-graph & Tie, $+0.002$ & Not yet shown \\
+        Wind beats static & Tie, $-0.044$ & Not yet shown \\
+        Gains grow with horizon & Peak at 6 h & Daily cycle dominates \\
+        \hline
+    \end{tabular}
+    \vspace{0.15cm}
+    \par
+    \fontsize{10}{12}\selectfont
+    Fair test: same data, seeds, and samples; Holm-adjusted $p=1.00$.
+    \vfill
+\end{frame}
+
+\begin{frame}{Analysis: Why the Models Converge}
+    \begin{itemize}
+        \item Changing wind edges moves error by at most 0.03 $\mu$g/m$^3$.
+        \item Each station's own history explains 56\% at six hours.
+        \item Only five distinct wind series cover 41 stations.
+        \item The current attention design lets wind be ignored.
+        \item Neighbours help most at one hour ($+4.4\%$).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Analysis: Progress vs Objectives}
+    \centering
+    \vfill
+    \fontsize{9.5}{11}\selectfont
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|p{0.43\textwidth}|p{0.43\textwidth}|}
+        \hline
+        \textbf{Original Objective} & \textbf{Status} \\
+        \hline
+        Data pipeline and wind-aware graph & Completed, 28 checks passed \\
+        GAT-GRU vs baselines & Completed on validation \\
+        Fair graph and wind comparison & Completed; no gain yet \\
+        Final test on held-out data & Pending protocol freeze \\
+        Virtual nodes, XAI, dashboard & Planned for final phase \\
+        \hline
+    \end{tabular}
+    \vspace{0.15cm}
+    \par
+    \fontsize{10.5}{12}\selectfont
+    Core forecasting system achieved; wind benefit needs a stronger design.
+    \vfill
+\end{frame}
+
+\begin{frame}{Future Enhancements}
+    \begin{itemize}
+        \item Freeze the protocol and score T1/T2 once.
+        \item Add peak-event metrics and uncertainty calibration.
+        \item Validate wind data against station observations.
+        \item Evaluate leave-one-station-out virtual nodes.
+        \item Implement explanations, dashboard, and robustness tests.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Conclusion}
+    \begin{itemize}
+        \item The wind-aware model achieved a six-hour RMSE of 10.830 $\mu$g/m$^3$.
+        \item This is 23.5\% lower than persistence.
+        \item Paired results do not establish a significant gain from graph or wind features.
+        \item Reported scores are development validation, held-out T1/T2 results are pending.
+    \end{itemize}
+    \vspace{0.2cm}
+    \begin{center}
+        \fontsize{13}{16}\selectfont
+    \end{center}
+\end{frame}
+
+\begin{frame}{References}
+    \begin{itemize}
+        \fontsize{8.5}{9.5}\selectfont
+        \setlength{\itemsep}{0pt}
+        \setlength{\topsep}{0pt}
+        \item[{[1]}] P. S. Mahapatra et al., ``Air quality trends of the Kathmandu Valley: A satellite, observation and modeling perspective,'' \textit{Atmospheric Environment}, vol. 201, pp. 334--347, 2019, doi: 10.1016/j.atmosenv.2018.12.043.
+        \item[{[2]}] S. Becker et al., ``Particulate matter variability in Kathmandu based on in-situ measurements, remote sensing, and reanalysis data,'' \textit{Atmospheric Research}, 2021.
+        \item[{[3]}] G. Jin et al., ``Spatio-temporal graph neural networks for predictive learning in urban computing: A survey,'' arXiv:2303.14483, 2023.
+        \item[{[4]}] S. Wang, L. Qiao, W. Fang, G. Jing, V. S. Sheng, and Y. Zhang, ``Air pollution prediction via graph attention network and gated recurrent unit,'' \textit{Computers, Materials \& Continua}, 2022, doi: 10.32604/cmc.2022.028411.
+        \item[{[5]}] Q. Chen, R. Ding, X. Mo, H. Li, L. Xie, and J. Yang, ``An adaptive adjacency matrix-based graph convolutional recurrent network for air quality prediction,'' \textit{Scientific Reports}, vol. 14, Art. no. 4408, 2024, doi: 10.1038/s41598-024-55060-2.
+        \item[{[6]}] J. Xu et al., ``Dynamic graph neural network with adaptive edge attributes for air quality prediction: A case study in China,'' \textit{Heliyon}, vol. 9, Art. no. e17746, 2023, doi: 10.1016/j.heliyon.2023.e17746.
+        \item[{[7]}] D. Wang, H.-W. Wang, K.-F. Lu, Z.-R. Peng, and J. Zhao, ``Regional prediction of ozone and fine particulate matter using diffusion convolutional recurrent neural network,'' \textit{International Journal of Environmental Research and Public Health}, vol. 19, Art. no. 3988, 2022, doi: 10.3390/ijerph19073988.
+    \end{itemize}
+\end{frame}
