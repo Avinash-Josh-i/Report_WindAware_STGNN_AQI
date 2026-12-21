@@ -1,0 +1,25 @@
+% ============================================
+% ANALYSIS
+% ============================================
+
+\begin{frame}{Analysis [1]\\What The Baselines Show}
+    \begin{itemize}
+        \item Persistence is a strong one-hour baseline.
+        \item OLS failed due to multicollinearity.
+        \item Ridge controlled unstable coefficients.
+        \item Feature pruning improved generalization.
+        \item Median Ridge $R^2$ reached 0.560.
+        \item Linear models still lack spatial signal.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Analysis [2]\\Why The Graph Model Is Needed}
+    \begin{itemize}
+        \item PM2.5 history explains short-term continuity.
+        \item Neighboring stations can add transport context.
+        \item Wind can identify upwind influence.
+        \item Data gaps affect station-level reliability.
+        \item Virtual-node estimation needs graph structure.
+        \item Explanations must separate feature and station effects.
+    \end{itemize}
+\end{frame}

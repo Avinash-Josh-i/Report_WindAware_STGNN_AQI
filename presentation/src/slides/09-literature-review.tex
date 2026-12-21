@@ -1,0 +1,23 @@
+% ============================================
+% LITERATURE REVIEW
+% ============================================
+
+\begin{frame}{Literature Review}
+    \begin{table}
+        \centering
+        \scriptsize
+        \resizebox{\textwidth}{!}{%
+            \begin{tabular}{p{2.5cm}p{2cm}p{3cm}p{2.5cm}p{2.5cm}p{3cm}}
+                \toprule
+                \textbf{Paper} & \textbf{Author} & \textbf{Objective} & \textbf{Methodology} & \textbf{Findings} & \textbf{Limitations} \\
+                \midrule
+                PM2.5-GNN (2020) & Wang et al. & Improve PM2.5 prediction using domain knowledge & Domain-enhanced GNN & Shows value of graph-based station relationships & Limited dashboard explainability \\
+                HighAir (2021) & Chen et al. & Forecast air quality with hierarchical spatial structure & Hierarchical GNN with wind information & Captures multi-level spatial influence & Complex data and model requirements \\
+                Dynamic GNN (2023) & Xu et al. & Adapt edges for changing air-quality relationships & Dynamic graph with adaptive edge attributes & Better represents changing station influence & Edge design requires careful validation \\
+                AirPhyNet (2024) & Hettige et al. & Include physical knowledge in air-quality prediction & Physics-guided neural network & Supports weather-aware pollution modeling & Does not focus on Kathmandu dashboard use case \\
+                GNNExplainer/SHAP & Ying et al.; Lundberg and Lee & Explain graph and feature influence & Graph explanation and feature attribution & Helps interpret model predictions & Explanations need careful human interpretation \\
+                \bottomrule
+            \end{tabular}
+        }
+    \end{table}
+\end{frame}

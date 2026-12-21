@@ -1,0 +1,122 @@
+\chapter{INTRODUCTION}
+
+
+\section{Background}
+
+
+Air pollution is one of the major environmental and public-health concerns in urban
+areas. Fine particulate matter, commonly known as PM$_{2.5}$, is especially important because
+it consists of very small airborne particles that can enter deep into the respiratory
+system and affect human health. PM$_{2.5}$ concentration is influenced by many factors such as
+vehicular emissions, road dust, construction activities, industrial sources, seasonal
+variation, temperature, humidity, wind speed, wind direction, and local geography.
+
+Kathmandu Valley is a highly suitable study area for PM$_{2.5}$ forecasting 
+because it experiences frequent air pollution episodes due to dense urban activity, traffic 
+emissions, construction dust, brick kilns, and its bowl shaped valley structure. The 
+surrounding hills and limited air circulation can trap pollutants under certain meteorological 
+conditions. Reliable short term PM$_{2.5}$ forecasting in the valley can therefore support
+public awareness, environmental monitoring, and air quality interpretation.
+
+Air quality forecasting is inherently a spatio-temporal problem i.e. pollution changes across
+both location and time. The future PM$_{2.5}$ concentration at one monitoring station may depend 
+not only on its own previous readings, but also on nearby stations, wind movement, and 
+meteorological conditions. Traditional timeseries models learn temporal patterns well, but they 
+do not explicitly represent spatial influence between monitoring stations.
+
+Graph Neural Networks (GNNs) provide a suitable approach for this type of problem because
+air quality monitoring stations can be represented as a graph, with each station as a
+node and the relationship between stations as an edge. By combining graph based spatial
+learning with recurrent temporal learning, the system can model both station-to-station
+influence and time-based pollution variation.
+
+This project proposes an explainable wind-aware spatio-temporal graph neural network
+framework for PM$_{2.5}$ forecasting in Kathmandu Valley, using historical PM$_{2.5}$ observations,
+meteorological variables, and station relationships to forecast PM$_{2.5}$ concentration
+several hours ahead, along with explanation outputs describing which stations,
+environmental features, and previous time patterns influenced each prediction.
+
+\section{Motivation}
+
+
+Many existing air quality forecasting approaches treat monitoring stations independently or 
+connect them using fixed spatial relationships. However, pollution does not remain in one place 
+as wind can transport polluted air from one area to another, and the influence between two stations 
+can change with wind direction and wind speed. A graph based only on distance cannot represent this 
+changing, directional nature of pollutant movement. This motivates a wind aware dynamic graph, in 
+which the strength of each directed connection between stations is updated every hour according to 
+the prevailing wind.
+
+A second motivation is scientific rigour. Recent graph based forecasting studies often report improvements
+without carefully controlled comparisons. This project therefore evaluates the wind aware model against 
+matched alternatives i.e. a static distance based graph and a model without any graph under identical data, 
+training budgets, and statistical tests, so that any benefit of the graph and the wind information can be 
+measured transparently.
+
+Kathmandu Valley also has limited monitoring coverage relative to the complexity of its urban environment, 
+and many forecasting systems provide numerical outputs without explaining them. Estimating PM$_{2.5}$ at 
+unmonitored locations through virtual nodes, and providing explanations of which stations and features influenced 
+a forecast, are therefore planned extensions of this work that build on the forecasting framework developed here.
+
+\section{Problem Definition}
+
+Short term PM$_{2.5}$ forecasting in Kathmandu Valley is challenging because pollutant concentration is affected 
+by both temporal and spatial factors. PM$_{2.5}$ at a particular station may depend on its own recent values, the 
+daily pollution cycle, meteorological conditions, and pollutant levels at nearby or upwind stations. Conventional 
+forecasting methods usually treat stations independently or use static spatial relationships, which cannot represent 
+wind driven pollutant transport. In addition, low cost sensor networks contain substantial data gaps, and forecasting 
+results can easily be overstated if future information leaks into model training.
+
+This project addresses the problem of designing, implementing, and rigorously evaluating a wind aware spatio-temporal 
+graph neural network that forecasts PM$_{2.5}$ concentration 1, 6, 12, and 24 hours ahead for monitoring stations in 
+Kathmandu Valley. Station relationships are modelled through a directed nearest neighbour graph whose edge weights 
+depend on geographical distance, wind direction, and wind speed. The central research questions are whether graph based 
+spatial learning improves forecasts over a purely temporal model, and whether wind dynamic edges improve over a static
+ distance-based graph.
+
+\section{Project Objectives}
+
+
+The main objectives of this project are:
+
+\begin{enumerate}
+    \item To build a wind aware dynamic graph from PM$_{2.5}$ and meteorological data, incorporating distance, correlation, wind factors, and virtual nodes for spatial modeling.
+    \item To develop and evaluate GAT-GRU and baseline forecasting models for PM$_{2.5}$, with an explainable dashboard showing forecasts, Air Quality Index (AQI), spatial patterns, virtual nodes, and model insights.
+\end{enumerate}
+
+At the current stage, wind aware dynamic graph along with three ablation variants have been completed and evaluated on the development data. 
+Explainability and dashboard remains the future work.
+
+\section{Project Scope and Applications}
+
+
+\subsection{Scope}
+
+The project focuses on hourly PM$_{2.5}$ forecasting in Kathmandu Valley. Automated station discovery identified 56 PM$_{2.5}$ 
+sensors from the OpenAQ platform within 25~km of central Kathmandu, of which 51 provided sufficient usable data. The final graph 
+experiments use a cohort of 41 stations that were active together from 26 November 2025, of which 39 are forecast targets. The 
+model uses historical PM$_{2.5}$ observations together with hourly temperature, relative humidity, surface pressure, dew point, 
+and wind components from the Open-Meteo archive, along with hour-of-day and month encodings.
+
+Stations are represented as graph nodes connected to their nearest neighbours by directed edges, and each edge receives an hourly 
+wind weight based on wind direction, wind speed, and distance. The model reads a 24-hour input window and forecasts PM$_{2.5}$ at 
+1, 6, 12, and 24 hours ahead, with 6 hours as the primary horizon. All data after 11 July 2026, 23:00 Nepal time are excluded, and 
+two held-out test periods are reserved for a single final evaluation.
+
+\subsection{Applications}
+
+
+The major applications of this work include short term PM$_{2.5}$ forecasting, station-level air quality interpretation, evaluation 
+of how much spatial and wind information contributes to forecasts, and academic research support. With the planned extensions, the 
+framework can also support virtual node estimation for unmonitored locations, pollution risk visualization, and explainable environmental 
+monitoring through a dashboard.
+
+\subsection{Limitations}
+
+
+\begin{itemize}
+    \item Prediction accuracy depends on the quality, continuity, and availability of station and meteorological data; a small number of stations have short monitoring histories or data gaps.
+    \item Weather variables obtained from external sources may not perfectly represent local conditions at every monitoring station.
+    \item Virtual-node predictions are estimates and may not fully replace real sensor measurements at unmonitored locations.
+    \item The system is an academic research prototype for forecasting, explanation, and visualization; it is not intended to replace official government air-quality monitoring or warning systems.
+\end{itemize}

@@ -1,0 +1,1164 @@
+\documentclass[12pt]{thapathaliece}
+
+\usepackage{tikz}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{float}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric}
+
+\newcommand\cUniversity{Tribhuvan University}
+\newcommand\cDepartment{Institute of Engineering}
+\newcommand\cCampus{Thapathali Campus}
+\newcommand\cDocumentType{MAJOR PROJECT SYNOPSIS}
+\newcommand\cTitle{EXPLAINABLE WIND-AWARE SPATIO-TEMPORAL GRAPH NEURAL NETWORK FOR AIR QUALITY FORECASTING}
+\newcommand\cDate{August 2026}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\pmfive}{PM$_{2.5}$}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+
+% ------------------------------------------------------------
+% Cover Page
+% ------------------------------------------------------------
+\begin{titlepage}
+    \newgeometry{left=1in, right=1in, top=1in, bottom=1in}
+    \begin{center}
+        \begin{spacing}{1.5}
+            \includegraphics[width=4cm]{src/images/logo.png}
+
+            \vspace{8mm}
+            \textbf{\MakeUppercase{\cUniversity}}\\
+            \textbf{\MakeUppercase{\cDepartment}}\\
+            \textbf{\MakeUppercase{\cCampus}}\\
+            \vfill
+            \textbf{\cDocumentType}\\
+            \textbf{ON}\\
+            \textbf{\MakeUppercase{\cTitle}}\\
+            \vfill
+            \textbf{Submitted By:}\\
+            Aman Singh (THA079BCT002)\\
+            Avinash Joshi (THA079BCT007)\\
+            Kaushik Rayamajhi (THA079BCT018)\\
+            Nirika Lamichhane (THA079BCT024)\\
+            \vfill
+            \textbf{Submitted To:}\\
+            Department of Electronics and Computer Engineering\\
+            Thapathali Campus\\
+            Kathmandu, Nepal\\
+            \vfill
+            \cDate
+        \end{spacing}
+    \end{center}
+    \restoregeometry
+\end{titlepage}
+
+\clearpage
+\pagenumbering{roman}
+
+% ------------------------------------------------------------
+% Abstract
+% ------------------------------------------------------------
+\chapter*{ABSTRACT}
+\phantomsection
+\addcontentsline{toc}{chapter}{ABSTRACT}
+
+This synopsis presents the Part A progress of the major project titled
+\textit{Explainable Wind-Aware Spatio-Temporal Graph Neural Network for Air
+Quality Forecasting}. The project addresses short-term \pmfive{} forecasting in
+Kathmandu Valley, where air pollution varies across time and space and is
+affected by changing wind conditions, meteorology, station coverage and sensor
+availability. The completed work establishes a corrected canonical hourly data
+pipeline using OpenAQ hourly \pmfive{} intervals and Open-Meteo weather data,
+validates timestamp and target semantics, evaluates strong chronological
+baselines, develops 24-hour sequence models and constructs a validated
+wind-aware graph dataset. The major Part A results show that an earlier timestamp-flooring issue was
+removed, lag and rolling features now achieve 100\% temporal correctness, and
+classical forecasting models are evaluated on a shared benchmark frame. Random
+Forest achieved the best completed held-out pooled RMSE among classical models,
+while the persistence-anchored residual LSTM achieved the strongest
+validation-only temporal result. The graph pipeline now contains a frozen
+Policy-B protocol with 41 context nodes, 39 supervised forecast nodes and 204
+directed context edges. GAT-GRU training, virtual-node validation,
+explainability and dashboard integration remain for Part B.
+
+\vspace{1em}
+\noindent\textit{\textbf{Keywords}---Air quality forecasting, \pmfive{},
+AQI, wind-aware graph, spatio-temporal forecasting, residual LSTM, GAT-GRU,
+explainable AI, Kathmandu Valley.}
+
+\clearpage
+\tableofcontents
+
+\clearpage
+\chapter*{LIST OF FIGURES}
+\phantomsection
+\addcontentsline{toc}{chapter}{LIST OF FIGURES}
+{
+\setlength{\parskip}{0pt}
+\makeatletter
+\@starttoc{lof}
+\makeatother
+}
+
+\clearpage
+\chapter*{LIST OF TABLES}
+\phantomsection
+\addcontentsline{toc}{chapter}{LIST OF TABLES}
+{
+\setlength{\parskip}{0pt}
+\makeatletter
+\@starttoc{lot}
+\makeatother
+}
+
+\clearpage
+\pagenumbering{arabic}
+
+% ------------------------------------------------------------
+% Chapter 1
+% ------------------------------------------------------------
+\chapter{OBJECTIVES}
+
+\section{Project Objectives}
+
+The project aims to develop an explainable wind-aware spatio-temporal
+forecasting framework for \pmfive{} prediction in Kathmandu Valley. The intended
+final system combines reliable hourly environmental data, wind-conditioned
+spatial relationships between monitoring stations, temporal sequence learning,
+virtual-location estimation and interpretable outputs.
+
+The major objectives are:
+\begin{enumerate}
+    \item To build a wind-aware dynamic graph from \pmfive{} and meteorological
+    data, incorporating distance, correlation, wind factors and virtual nodes for
+    spatial modeling.
+    \item To develop and evaluate GAT-GRU and baseline models for \pmfive{}
+    forecasting with an explainable dashboard showing forecasts, AQI, spatial
+    patterns, virtual nodes and model insights.
+\end{enumerate}
+
+\section{Achievement of Targeted Work for Part A}
+
+Part A focused on building a reliable scientific foundation before training the
+final graph neural network. The achievement status is summarized in
+Table~\ref{tab:objective-progress}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Objective-wise progress at the end of Part A}
+\label{tab:objective-progress}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{0.94\linewidth}{|p{0.27\linewidth}|p{0.16\linewidth}|Y|}
+\hline
+\textbf{Objective component} & \textbf{Status} & \textbf{Evidence of progress}\\
+\hline
+Reliable hourly data and preprocessing & Achieved & Canonical OpenAQ hourly layer, weather synchronization, timestamp validation, feature validation and chronological target construction are implemented.\\
+\hline
+Forecasting baselines & Achieved & Persistence, Ridge, Random Forest and XGBoost are evaluated on a shared benchmark frame.\\
+\hline
+Temporal sequence baseline & Achieved & Direct LSTM and persistence-anchored residual LSTM are implemented using validated 24-hour sequences.\\
+\hline
+Wind-aware graph data pipeline & Achieved & Canonical nodes, distance, bearing, KNN edges, dynamic wind weights, graph snapshots, masks and graph windows are implemented.\\
+\hline
+Final GAT-GRU model & Remaining & Policy-B graph protocol is frozen; graph loader and model training remain for Part B.\\
+\hline
+Virtual nodes, explainability and dashboard & Remaining & Defined in project scope; implementation comes after graph-model validation.\\
+\hline
+\end{tabularx}
+\end{table}
+
+The completed components demonstrate that the Part A target has been achieved in
+the sense required by the synopsis guideline. The work is no longer only
+conceptual: it includes implemented data processing, validation reports,
+baseline experiments, sequence experiments and graph dataset artifacts. The
+remaining tasks are stated explicitly so that the report does not claim final
+GAT-GRU, virtual-node, explainability or dashboard results before they are
+actually demonstrated.
+
+\clearpage
+
+% ------------------------------------------------------------
+% Chapter 2
+% ------------------------------------------------------------
+\chapter{METHODOLOGY}
+
+\section{System Workflow}
+
+The project workflow follows the system architecture shown in
+Figure~\ref{fig:workflow}. Part A focused on validating the data, forecasting
+and graph-preparation stages before moving to final GAT-GRU training,
+explainability and dashboard integration in Part B.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth,height=0.56\textheight,keepaspectratio]{src/images/figures/sys_diagram.png}
+\caption{System workflow}
+\label{fig:workflow}
+\end{figure}
+
+In this workflow, monitoring data and weather data are prepared as synchronized
+hourly inputs, transformed into temporal features and wind-aware graph
+relationships, passed through forecasting models and finally connected to
+explainability and visualization outputs.
+
+\section{Data Acquisition and Canonical Hourly Definition}
+
+\pmfive{} observations are obtained from OpenAQ and meteorological variables from
+the Open-Meteo Historical Weather API. The earlier pipeline used raw OpenAQ
+measurements and floored timestamps to the nearest hour. Investigation showed
+that some sensors reported records at both clock-hour and 45-minute alignments,
+so flooring could map multiple observations to the same model hour and duplicate
+weather rows during merging.
+
+The modeling source was therefore migrated to the paginated OpenAQ
+\texttt{/hours} endpoint. The adopted convention is:
+\begin{equation}
+\text{timestamp } t \equiv \text{\pmfive{} hourly interval ending at local time } t.
+\end{equation}
+Only intervals whose local end time lies exactly on the clock hour are retained.
+Raw interval metadata are preserved for auditability, and unexpected duplicate
+canonical timestamps are treated as errors rather than silently removed.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Data sources and implementation rules}
+\label{tab:data-sources}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{0.94\linewidth}{|p{0.24\linewidth}|p{0.31\linewidth}|Y|}
+\hline
+\textbf{Source} & \textbf{Role in project} & \textbf{Important implementation rule}\\
+\hline
+OpenAQ \texttt{/hours} & Provides hourly \pmfive{} values and interval metadata. & Use interval end time as the canonical timestamp; keep only local clock-hour endings.\\
+\hline
+OpenAQ \texttt{/measurements} & Preserved as raw reference data. & Not used as the main modeling source after the timestamp-flooring issue was found.\\
+\hline
+Open-Meteo Historical Weather & Provides continuous hourly meteorological variables for each station coordinate. & Acts as the weather-left timeline during merging so missing \pmfive{} remains explicit.\\
+\hline
+Station metadata & Defines station names, coordinates, providers and sensor identities. & Use sensor-qualified identifiers where the same human-readable station name appears more than once.\\
+\hline
+\end{tabularx}
+\end{table}
+
+This source design is important because the forecasting task depends on what
+information is actually available at time $t$. A model row must not combine a
+weather hour with a \pmfive{} value from a different physical interval, and it
+must not silently duplicate rows because two records were rounded into the same
+hour.
+
+\section{Feature Engineering and Target Construction}
+
+Open-Meteo forms the continuous hourly weather timeline. Canonical \pmfive{}
+observations are left-joined onto this timeline so missing pollution
+measurements remain explicit. Leading weather-only periods before a station
+begins \pmfive{} monitoring are trimmed, while later missing \pmfive{} values
+are retained and handled by feature/target validity logic.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Implemented feature groups and modeling purpose}
+\label{tab:feature-groups}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{0.94\linewidth}{|p{0.21\linewidth}|p{0.34\linewidth}|Y|}
+\hline
+\textbf{Feature group} & \textbf{Examples} & \textbf{Purpose}\\
+\hline
+Pollution history & \code{pm2\_5}, \code{lag\_6}, \code{lag\_24}, \code{rolling\_mean\_6}, \code{rolling\_std\_6} & Capture persistence, recent trends and short-term variability.\\
+\hline
+Cyclical time & \code{hour\_sin}, \code{hour\_cos}, \code{month\_sin}, \code{month\_cos} & Represent daily and seasonal cycles without artificial discontinuities.\\
+\hline
+Weather & temperature, humidity, pressure, dew point & Represent environmental conditions related to pollutant accumulation and dispersion.\\
+\hline
+Wind vector & \code{wind\_u}, \code{wind\_v} & Convert meteorological direction into physically meaningful eastward/northward components.\\
+\hline
+Target & \code{target\_pm2\_5}, residual target & Support direct forecasting and persistence-anchored residual learning.\\
+\hline
+\end{tabularx}
+\end{table}
+
+Wind direction is interpreted as the direction from which wind blows. Therefore,
+the eastward and northward components are:
+\begin{equation}
+u_t = -s_t\sin(\phi_t), \qquad v_t = -s_t\cos(\phi_t),
+\end{equation}
+where $s_t$ is wind speed and $\phi_t$ is meteorological wind direction. The
+one-hour target is accepted only when the next timestamp is exactly one hour
+later. For residual sequence modeling, the target is:
+\begin{equation}
+\Delta y_{t+1} = PM_{2.5}(t+1)-PM_{2.5}(t).
+\end{equation}
+
+\section{Baseline, Sequence and Graph Modeling}
+
+Persistence predicts the next hour as the current \pmfive{} value. Ridge
+Regression tests a regularized linear relationship; Random Forest and XGBoost
+test nonlinear interactions using the same matched evaluation rows. Model
+selection is performed with validation data rather than the test set.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Modeling and evaluation methodology controls}
+\label{tab:method-controls}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{0.94\linewidth}{|p{0.21\linewidth}|p{0.36\linewidth}|Y|}
+\hline
+\textbf{Stage} & \textbf{What was implemented} & \textbf{Why it matters}\\
+\hline
+Classical baseline frame & Matched rows for Persistence, Ridge, Random Forest and XGBoost. & Prevents unfair comparison caused by different missing-feature masks.\\
+\hline
+Validation selection & Ridge alpha, RF structure and XGBoost settings selected using validation data. & Avoids choosing model configuration from final test behavior.\\
+\hline
+Rolling-origin check & Three expanding-window folds on the pre-test timeline. & Tests whether model conclusions survive chronological distribution shift.\\
+\hline
+Sequence validation & 24-hour windows rejected if timestamp continuity or split rules fail. & Ensures an LSTM input represents 24 real hours, not 24 arbitrary rows.\\
+\hline
+Residual sequence target & Predict \pmfive{}$(t+1)-$\pmfive{}$(t)$. & Lets the temporal model learn change around the strong persistence baseline.\\
+\hline
+Graph protocol & Masked fixed-node graph windows with train-only scaling reserved for the loader. & Supports sparse station deployment without imputing pollution observations.\\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Wind-Aware Graph Formulation}
+
+Monitoring stations are represented as graph nodes. Candidate edges are first
+created from a $K$-nearest-neighbor spatial graph and then expanded into directed
+orientations. Direction matters because wind may support transport from station
+A to station B while not supporting the reverse direction at the same timestamp.
+
+For a candidate edge $A \rightarrow B$, source-node wind controls the dynamic
+transport prior. Meteorological wind is converted to transport direction by:
+\begin{equation}
+\theta_A^{transport}(t) = (\theta_A(t)+180^\circ)\bmod 360^\circ .
+\end{equation}
+The implemented raw dynamic edge weight is:
+\begin{equation}
+w_{AB}(t)=\max(0,\cos\Delta\theta_{AB}(t))\cdot
+\frac{s_A(t)}{s_A(t)+5}\cdot \exp\left(-\frac{D_{AB}}{\lambda_d}\right).
+\end{equation}
+These are raw, non-negative, auditable weights; row normalization is deliberately
+deferred to the model-loader stage.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Wind-aware graph construction rules}
+\label{tab:graph-rules}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{0.82\linewidth}{|p{0.28\linewidth}|Y|}
+\hline
+\textbf{Graph item} & \textbf{Rule used in Part A}\\
+\hline
+Node identity & Sensor-qualified dataset name, not only human-readable station name.\\
+\hline
+Distance & Pairwise Haversine distance between station coordinates.\\
+\hline
+Bearing & Directed source-to-target compass bearing for each ordered station pair.\\
+\hline
+Static candidates & $K=5$ nearest-neighbor graph, symmetrized and expanded into directed edges.\\
+\hline
+Dynamic edge weight & Source-wind alignment multiplied by speed factor and distance decay.\\
+\hline
+Missing \pmfive{} & Handled by explicit masks rather than synthetic imputation.\\
+\hline
+Future information & Not allowed in node features, target construction, edge generation or scaling.\\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Preprocessing Validation Checklist}
+
+The largest Part A improvements came from validation rather than model
+complexity. In time-series forecasting, a small timestamp or split error can
+create misleadingly good or misleadingly bad results. The project therefore
+treats validation reports as first-class research outputs.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Preprocessing and validation checklist}
+\label{tab:validation-checklist}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{0.94\linewidth}{|p{0.35\linewidth}|Y|}
+\hline
+\textbf{Validation check} & \textbf{Purpose in the methodology}\\
+\hline
+File readability and schema checks & Detect corrupt or structurally unexpected input files before merging.\\
+\hline
+Duplicate timestamp detection & Prevent repeated model hours from inflating training or evaluation evidence.\\
+\hline
+Chronological ordering & Ensure lag, rolling and sequence-window construction follow time order.\\
+\hline
+Hourly transition validation & Verify that one row step corresponds to one real hour where row-based features are used.\\
+\hline
+Target timestamp validation & Guarantee that the target represents exactly one hour ahead.\\
+\hline
+Split-overlap verification & Prevent future observations from leaking into train or validation data.\\
+\hline
+Mask validation for graph windows & Ensure supervised loss is computed only where complete input history and target are available.\\
+\hline
+Train-only scaling rule & Prevent validation/test observations from affecting normalization parameters.\\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Evaluation Metrics and Reporting}
+
+The report intentionally avoids relying on a single headline metric. A model can
+improve pooled RMSE by reducing large errors at a few high-variance stations
+while still being worse for typical hour-to-hour changes. Conversely, a model may
+look poor under macro mean $R^2$ because one station has near-zero variance in
+the test period.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Evaluation metrics and why each is reported}
+\label{tab:metrics}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{0.94\linewidth}{|p{0.18\linewidth}|p{0.28\linewidth}|Y|}
+\hline
+\textbf{Metric} & \textbf{Meaning} & \textbf{Reason for use}\\
+\hline
+MAE & Average absolute \pmfive{} error. & Easy to interpret as typical concentration error.\\
+\hline
+RMSE & Square-root average squared error. & Penalizes larger errors and pollution-spike misses.\\
+\hline
+$R^2$ & Explained variance relative to a mean predictor. & Useful but unstable for very low-variance station periods.\\
+\hline
+Median station $R^2$ & Median of per-station $R^2$ values. & Reduces domination by one extreme station outlier.\\
+\hline
+Pooled metrics & Metrics after concatenating predictions across stations. & Reflects total forecast behavior over all matched rows.\\
+\hline
+Station-level wins & Count of stations where a model beats a baseline. & Shows whether improvement is broad or concentrated.\\
+\hline
+Rolling-origin RMSE & RMSE across chronological validation folds. & Tests robustness under temporal distribution shift.\\
+\hline
+\end{tabularx}
+\end{table}
+
+\clearpage
+
+% ------------------------------------------------------------
+% Chapter 3
+% ------------------------------------------------------------
+\chapter{RESULTS AND ANALYSIS}
+
+This chapter is the main evidence of progress. Results are reported only for
+components that have been implemented and validated. Proposed GAT-GRU,
+virtual-node, explainability and dashboard outputs are not presented as completed
+results.
+
+\section{Canonical Hourly Migration and Temporal Correctness}
+
+The first major result was the discovery that the original timestamp
+normalization was semantically unsafe. Raw \pmfive{} timestamps were unique, but
+flooring records at both :00 and :45 to the same clock hour created duplicate
+model rows. Embassy Kathmandu alone produced 5,202 duplicate rows after
+flooring, affecting 2,601 hours; Phora Durbar produced 3,800 duplicate rows
+affecting 1,900 hours.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Temporal validation before and after canonical hourly migration}
+\label{tab:temporal-validation}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.94\linewidth}{|p{0.34\linewidth}|p{0.31\linewidth}|Y|}
+\hline
+\textbf{Validation item} & \textbf{Before correction} & \textbf{After correction}\\
+\hline
+Datasets/stations checked & 52 & 56\\
+\hline
+Adjacent invalid transitions & 4,501 & 0\\
+\hline
+Duplicate merged timestamps & Present in affected sensors & 0\\
+\hline
+Lag-1 timestamp correctness & 98.97\% & 100.00\%\\
+\hline
+Lag-24 timestamp correctness & 97.77\% & 100.00\%\\
+\hline
+Rolling-24 timestamp correctness & 97.77\% & 100.00\%\\
+\hline
+Largest trimmed timeline gap & Duplicate/irregular issue present & 1 hour\\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Canonical hourly air-quality layer summary}
+\label{tab:canonical-summary}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.72\linewidth}{|Y|p{0.25\linewidth}|}
+\hline
+\textbf{Canonical hourly result} & \textbf{Value}\\
+\hline
+Metadata \pmfive{} sensors audited & 56\\
+\hline
+Raw hourly station/sensor directories & 56\\
+\hline
+Raw hourly rows & 323,665\\
+\hline
+Canonical hourly files & 56\\
+\hline
+Canonical hourly rows & 251,964\\
+\hline
+Zero-row canonical stations & 0\\
+\hline
+Duplicate canonical timestamps & 0\\
+\hline
+Non-clock-hour canonical rows & 0\\
+\hline
+Invalid one-hour intervals & 0\\
+\hline
+Missing \pmfive{} rows in canonical layer & 23,837\\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.78cm,y=1cm]
+\footnotesize
+\draw[->] (0,0) -- (11.6,0) node[right]{Validation result};
+\draw[->] (0,0) -- (0,3.7);
+\node[anchor=east] at (0,3.0) {Invalid transitions};
+\node[anchor=east] at (0,2.0) {Lag-1 correctness};
+\node[anchor=east] at (0,1.0) {Lag-24 / rolling-24};
+\draw[fill=gray!35] (0.2,2.75) rectangle (4.7,3.25);
+\draw[fill=green!45] (0.2,1.75) rectangle (10.2,2.25);
+\draw[fill=green!45] (0.2,0.75) rectangle (10.2,1.25);
+\node[anchor=west] at (4.9,3.0) {4,501 before $\rightarrow$ 0 after};
+\node[anchor=west] at (7.2,2.0) {98.97\% $\rightarrow$ 100\%};
+\node[anchor=west] at (7.2,1.0) {97.77\% $\rightarrow$ 100\%};
+\draw[fill=green!15,draw=green!50!black] (9.2,2.72) rectangle (11.1,3.28);
+\node at (10.15,3.0) {fixed};
+\end{tikzpicture}
+\caption{Timestamp validity after canonical hourly migration}
+\label{fig:timestamp-validity}
+\end{figure}
+
+This correction is more important than a nominal model improvement: it
+establishes that lag, rolling and one-hour target variables refer to the physical
+times claimed in the methodology. Missing \pmfive{} remains a separate issue and
+is not hidden by timestamp continuity.
+
+\section{Fair Classical Baseline Benchmark}
+
+The earlier Persistence and Ridge results used different numbers of test rows
+because Ridge dropped rows with missing model features. A shared benchmark frame
+was introduced requiring all model features and the target to be available, so
+Persistence, Ridge, Random Forest and XGBoost are now evaluated on the same
+26,236 held-out rows.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Corrected held-out benchmark on matched test rows}
+\label{tab:classical-benchmark}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|p{0.20\linewidth}|p{0.12\linewidth}|p{0.13\linewidth}|p{0.12\linewidth}|p{0.13\linewidth}|p{0.11\linewidth}|}
+\hline
+\textbf{Model} & \textbf{Pooled MAE} & \textbf{Pooled RMSE} & \textbf{Pooled $R^2$} & \textbf{Macro RMSE} & \textbf{Median $R^2$}\\
+\hline
+Persistence & 6.005 & 12.083 & 0.820 & 8.815 & 0.763\\
+\hline
+Ridge & 7.629 & 12.591 & 0.805 & 10.076 & 0.702\\
+\hline
+Random Forest & 6.556 & 11.653 & 0.833 & 9.695 & 0.704\\
+\hline
+XGBoost & 6.990 & 11.813 & 0.828 & 10.061 & 0.681\\
+\hline
+\end{tabularx}
+\end{table}
+
+Random Forest is the strongest completed learned model by pooled held-out RMSE,
+improving over Persistence by approximately 3.56\%. Persistence, however,
+remains best in pooled MAE and in station-level RMSE consistency. This
+distinction matters: Random Forest reduces some larger squared errors while
+Persistence remains extremely competitive for typical one-hour changes.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Feature-mask row-loss audit for fair model comparison}
+\label{tab:row-loss}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|p{0.15\linewidth}|p{0.15\linewidth}|p{0.22\linewidth}|p{0.14\linewidth}|Y|}
+\hline
+\textbf{Split} & \textbf{Original rows} & \textbf{Rows removed by mask} & \textbf{Removal} & \textbf{Main cause}\\
+\hline
+Train & 141,120 & 25,395 & 18.00\% & Missing \pmfive{} history features\\
+\hline
+Validation & 30,247 & 4,558 & 15.07\% & Missing \pmfive{} history features\\
+\hline
+Test & 30,270 & 4,034 & 13.33\% & Missing \pmfive{} history features\\
+\hline
+\end{tabularx}
+\end{table}
+
+The row-loss audit showed that missing weather was not the source of the
+benchmark mismatch. The removed rows were caused by \pmfive{}-history features
+such as lag and rolling statistics. The shared benchmark frame removes ambiguity
+between model quality and row availability.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=0.22cm]
+\footnotesize
+\draw[->] (0,0) -- (0,15) node[above]{Error};
+\draw[->] (0,0) -- (10.8,0);
+\foreach \y in {0,5,10,15} {
+    \draw (-0.08,\y) -- (0.08,\y);
+    \node[anchor=east] at (-0.15,\y) {\y};
+}
+\foreach \x/\name/\mae/\rmse in {
+1.0/Persistence/6.005/12.083,
+3.3/Ridge/7.629/12.591,
+5.6/RF/6.556/11.653,
+7.9/XGBoost/6.990/11.813} {
+    \draw[fill=blue!45] (\x,0) rectangle +(0.35,\mae);
+    \draw[fill=orange!60] (\x+0.42,0) rectangle +(0.35,\rmse);
+    \node[rotate=25,anchor=east] at (\x+0.55,-0.8) {\name};
+}
+\node[fill=blue!45,draw,minimum width=0.35cm,minimum height=0.18cm] at (9.4,13.8) {};
+\node[anchor=west] at (9.7,13.8) {MAE};
+\node[fill=orange!60,draw,minimum width=0.35cm,minimum height=0.18cm] at (9.4,12.7) {};
+\node[anchor=west] at (9.7,12.7) {RMSE};
+\node[align=center] at (5.7,15.3) {Matched test rows: 26,236};
+\end{tikzpicture}
+\caption{Model comparison from completed baseline experiments}
+\label{fig:model-comparison}
+\end{figure}
+
+\section{Ridge, Negative $R^2$ and Station Distribution Shift}
+
+Validation-selected Ridge uses $\alpha=1000$ without scaling. It improves
+substantially over the earlier unstable ordinary least-squares formulation but
+does not beat Persistence. Extremely negative macro mean $R^2$ values were
+traced primarily to low-variance station periods rather than universal model
+collapse. Sundarighat, for example, had a test target mean of approximately
+0.066 and standard deviation 0.117 while its training target mean was about
+83.43.
+
+Because $R^2$ divides residual error by target variance, a very small denominator
+can produce a very large negative station score. Removing Sundarighat from the
+diagnostic macro average changes the Ridge macro $R^2$ from roughly -127 to
+about 0.341, while pooled Ridge $R^2$ remains about 0.751 in that audit. This
+motivated reporting pooled metrics and median station $R^2$ rather than relying
+on macro mean $R^2$ alone.
+
+This analysis is useful for the project defense because it separates a real
+model limitation from a metric artifact. The Ridge model is not the final answer,
+but the investigation shows that poor aggregate scores must be traced to
+station-level data behavior before being used to judge the whole forecasting
+pipeline.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\footnotesize
+\draw[fill=red!20,draw=red!60!black] (0,2.6) rectangle (3.0,3.2);
+\node[anchor=west] at (3.2,2.9) {Ridge macro $R^2$ with Sundarighat: approximately -127};
+\draw[fill=green!35,draw=green!50!black] (0,1.55) rectangle (5.0,2.15);
+\node[anchor=west] at (5.2,1.85) {Ridge macro $R^2$ without Sundarighat: 0.341};
+\draw[fill=blue!35,draw=blue!60!black] (0,0.5) rectangle (7.5,1.1);
+\node[anchor=west] at (7.7,0.8) {Pooled Ridge $R^2$ in audit: 0.751};
+\draw[->] (0,0.1) -- (8.2,0.1) node[right]{diagnostic comparison};
+\node[align=left,anchor=west,text width=10.8cm] at (0,3.65) {Low-variance station periods distort macro mean $R^2$; pooled and median station metrics are therefore reported together.};
+\end{tikzpicture}
+\caption{Station-wise variation in model fit}
+\label{fig:station-r2}
+\end{figure}
+
+\section{Feature Ablation and the Role of Wind}
+
+A validation-only Random Forest ablation tested whether \pmfive{} history,
+cyclical time, non-wind weather and wind add information beyond current
+pollution. All variants used the same 25,689 validation rows to prevent smaller
+feature sets from benefiting simply because they contain fewer missing columns.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Validation-only feature ablation on fixed rows}
+\label{tab:ablation}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.85\linewidth}{|p{0.12\linewidth}|Y|p{0.13\linewidth}|p{0.13\linewidth}|p{0.11\linewidth}|}
+\hline
+\textbf{Variant} & \textbf{Feature group} & \textbf{RMSE} & \textbf{MAE} & \textbf{$R^2$}\\
+\hline
+A0 & Persistence & 12.300 & 7.292 & 0.889\\
+\hline
+A1 & Current \pmfive{} only & 13.453 & 8.311 & 0.867\\
+\hline
+A2 & \pmfive{} history & 13.407 & 8.303 & 0.868\\
+\hline
+A3 & History + cyclical time & 12.499 & 7.586 & 0.885\\
+\hline
+A4 & A3 + non-wind weather & 12.497 & 7.402 & 0.885\\
+\hline
+A5 & A3 + wind & 12.426 & 7.498 & 0.886\\
+\hline
+A6 & Full current feature set & 12.449 & 7.369 & 0.886\\
+\hline
+\end{tabularx}
+\end{table}
+
+The largest incremental gain comes from cyclical time features. Local wind
+features provide only a small and heterogeneous gain in tabular models: 24 of 51
+stations improve while 27 worsen. This does not reject the project hypothesis,
+because the main hypothesis is not simply that local wind is predictive; it is
+that wind-conditioned transport between locations should improve spatial
+forecasting.
+
+\section{Rolling-Origin Robustness}
+
+The fixed 15\% test period had been inspected repeatedly during successive model
+milestones, so it could no longer be treated as a completely untouched
+development decision set. Three expanding-window folds were therefore created
+over only the first 85\% of each prepared station timeline, while models and
+hyperparameters were frozen.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Rolling-origin pooled RMSE across three chronological folds}
+\label{tab:rolling-origin}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.82\linewidth}{|p{0.16\linewidth}|p{0.20\linewidth}|p{0.17\linewidth}|Y|}
+\hline
+\textbf{Fold} & \textbf{Persistence} & \textbf{Ridge} & \textbf{Random Forest}\\
+\hline
+Fold 1 & 15.611 & 15.541 & 14.538\\
+\hline
+Fold 2 & 17.689 & 16.503 & 15.107\\
+\hline
+Fold 3 & 11.862 & 12.978 & 12.465\\
+\hline
+\end{tabularx}
+\end{table}
+
+Random Forest improves pooled RMSE over Persistence in folds 1 and 2 but
+degrades in fold 3. At station level, Random Forest beats Persistence in all
+three folds for 10 stations and in at least two folds for 34 stations. This
+confirms that nonlinear interactions are useful but not universally stable across
+periods.
+
+\section{Direct LSTM and Residual LSTM}
+
+Sequence validation first demonstrated that row-filtered prepared datasets are
+unsafe for positional sequence windows because adjacent rows may be separated by
+many real hours. Sequence windows are therefore generated from the
+hourly-continuous featured data and rejected if any of the 24 input hours, target
+hour or split membership rules are violated.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Matched validation comparison of temporal and baseline models}
+\label{tab:lstm}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|Y|p{0.15\linewidth}|p{0.15\linewidth}|p{0.24\linewidth}|}
+\hline
+\textbf{Model} & \textbf{Pooled MAE} & \textbf{Pooled RMSE} & \textbf{Station RMSE wins vs Persistence}\\
+\hline
+Persistence & 7.142 & 11.848 & --\\
+\hline
+Frozen Random Forest & 7.286 & 12.233 & --\\
+\hline
+Direct LSTM & 9.608 & 15.021 & 10/51\\
+\hline
+Residual LSTM & 6.580 & 10.588 & 49/51\\
+\hline
+\end{tabularx}
+\end{table}
+
+The direct LSTM is a valid negative result: simply adding a recurrent neural
+network does not improve one-hour forecasting when Persistence is already
+strong. Reframing the problem as residual prediction changes the learning target
+from absolute \pmfive{} to short-term deviation around Persistence.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Sequence validation and LSTM outcome summary}
+\label{tab:sequence-summary}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.72\linewidth}{|Y|p{0.28\linewidth}|}
+\hline
+\textbf{Sequence validation item} & \textbf{Result}\\
+\hline
+Training sequences & 101,168\\
+\hline
+Validation sequences & 22,657\\
+\hline
+Test sequences indexed & 22,672\\
+\hline
+Accepted-window timestamp violations & 0\\
+\hline
+Accepted split-boundary violations & 0\\
+\hline
+Direct LSTM station wins vs Persistence & 10 of 51\\
+\hline
+Residual LSTM station wins vs Persistence & 49 of 51\\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Corrected Static and Dynamic Graph Foundation}
+
+The first graph audit found that the old station mapper keyed nodes by
+human-readable station name. Because three Kathmandu University sensors share
+the same name, this collapsed distinct \pmfive{} datasets. It also found that
+the static edge CSV and symmetrized adjacency did not describe the same directed
+edge set. Both issues were corrected before dynamic wind edges were generated.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Validated static graph and dynamic wind-edge foundation}
+\label{tab:static-graph}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.86\linewidth}{|Y|p{0.38\linewidth}|}
+\hline
+\textbf{Graph property} & \textbf{Validated result}\\
+\hline
+Canonical sensor-qualified nodes & 56\\
+\hline
+Model-usable train+validation nodes & 51\\
+\hline
+Distance matrix & $56 \times 56$, symmetric, zero diagonal\\
+\hline
+Directed bearing matrix & $56 \times 56$, non-symmetric\\
+\hline
+KNN parameter & $K=5$\\
+\hline
+Symmetric KNN union & 188 undirected pairs\\
+\hline
+Directed static candidate edges & 376\\
+\hline
+Generated dynamic-edge rows & 2,919,724\\
+\hline
+Active dynamic edge percentage & 47.522\%\\
+\hline
+Missing source wind & 0.000\%\\
+\hline
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Dynamic edge validation checks}
+\label{tab:dynamic-checks}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.82\linewidth}{|Y|p{0.20\linewidth}|}
+\hline
+\textbf{Dynamic edge validation check} & \textbf{Status}\\
+\hline
+Every generated row belongs to the static candidate edge set & Passed\\
+\hline
+No negative dynamic weights & Passed\\
+\hline
+Alignment, speed and distance factors remain in intended ranges & Passed\\
+\hline
+Calm wind or non-aligned wind can produce zero weight & Passed\\
+\hline
+Opposite directions may receive different weights & Passed\\
+\hline
+Dynamic generator uses no future rows & Passed\\
+\hline
+All supervised nodes retain at least one neighbor & Passed\\
+\hline
+\end{tabularx}
+\end{table}
+
+The corrected graph has deterministic canonical identity and one consistent
+candidate edge set. Each $A \rightarrow B$ and $B \rightarrow A$ direction has
+its own bearing, which is essential because wind transport is directional.
+
+\section{Graph Snapshots, Windows and Frozen Policy B}
+
+The graph snapshot stage stores one row per supervised node and timestamp
+together with explicit flags for feature availability and one-hour target
+validity. A strict policy requiring all 51 supervised nodes to be simultaneously
+valid produced zero usable timestamps. The masked policy produced 30,067 usable
+timestamps, confirming that missingness must be treated as part of the graph
+dataset definition.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Graph snapshot diagnosis and frozen Policy-B protocol}
+\label{tab:graph-snapshot}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.86\linewidth}{|Y|p{0.34\linewidth}|}
+\hline
+\textbf{Artifact / diagnostic} & \textbf{Result}\\
+\hline
+Global hourly timestamps & 47,987\\
+\hline
+Node snapshot rows & 2,447,337\\
+\hline
+Strict usable timestamps & 0\\
+\hline
+Masked usable timestamps & 30,067\\
+\hline
+Usable 24-hour graph windows & 21,457\\
+\hline
+Nodes with train/validation graph-window targets under old split & 4 of 51\\
+\hline
+Frozen Policy-B context nodes & 41\\
+\hline
+Frozen supervised forecast/evaluation nodes & 39\\
+\hline
+Directed context edges & 204\\
+\hline
+Policy-B train/validation/test windows & 3,691 / 718 / 795\\
+\hline
+Policy-B train/validation/test supervised targets & 73,662 / 4,766 / 14,542\\
+\hline
+\end{tabularx}
+\end{table}
+
+Coverage diagnosis showed that the old global split could not support spatial
+graph learning because only four nodes had train/validation graph-window
+targets. Policy B fixes this by using a graph-specific era from 2025-11-26
+15:00 to 2026-07-11 22:00, retaining 41 context nodes and excluding only two
+zero-train nodes from supervised loss and evaluation.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Policy-B per-node training-support audit}
+\label{tab:policy-support}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.86\linewidth}{|p{0.34\linewidth}|p{0.12\linewidth}|Y|}
+\hline
+\textbf{Policy-B train-support bucket} & \textbf{Nodes} & \textbf{Interpretation}\\
+\hline
+0 train targets & 2 & Retained as context-only nodes, excluded from supervised loss and metrics.\\
+\hline
+1--23 train targets & 0 & No extremely weak tail after removing zero-train nodes.\\
+\hline
+24--99 train targets & 0 & No nodes barely above a one-day support threshold.\\
+\hline
+100--499 train targets & 4 & Low-support but usable supervised nodes; report station-level metrics carefully.\\
+\hline
+$\geq$500 train targets & 35 & Main supervised graph cohort with substantial training evidence.\\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Part A Research Decisions Supported by Results}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Evidence-to-decision trace for Part A}
+\label{tab:evidence-decision}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.94\linewidth}{|p{0.43\linewidth}|Y|}
+\hline
+\textbf{Evidence found in Part A} & \textbf{Research decision made}\\
+\hline
+Timestamp flooring created duplicate model hours. & Use OpenAQ \texttt{/hours} and canonical interval-end timestamps.\\
+\hline
+Lag/rolling correctness reached 100\% after canonical migration. & Keep row-based lag/rolling implementation with validation rather than over-engineering feature generation.\\
+\hline
+Persistence is highly correlated with next-hour \pmfive{}. & Use Persistence as the primary reference, not as a trivial baseline.\\
+\hline
+Direct LSTM underperforms while residual LSTM improves strongly. & Use residual target design for future graph-temporal modeling.\\
+\hline
+Local tabular wind gives small heterogeneous gains. & Test wind mainly through directed graph transport, not only local features.\\
+\hline
+Strict 51-node graph has zero usable timestamps. & Use masked fixed-node graph windows.\\
+\hline
+Old global split supervises only four graph nodes in train/validation. & Freeze a graph-specific Policy-B protocol before GAT-GRU training.\\
+\hline
+\end{tabularx}
+\end{table}
+
+The common pattern in these decisions is that the project repeatedly chose
+scientific defensibility over a faster demonstration. Several results, including
+direct LSTM failure, limited tabular wind gains and zero strict graph timestamps,
+are not flattering headline results. They are still valuable because they
+prevent the final model from being built on invalid assumptions.
+
+\section{Limitations of the Completed Results}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Limitations of completed Part A results}
+\label{tab:limitations}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.94\linewidth}{|p{0.38\linewidth}|Y|}
+\hline
+\textbf{Limitation} & \textbf{Effect on interpretation}\\
+\hline
+Only one-hour forecasting has been deeply validated so far. & Longer 6-, 12- and 24-hour horizons should be reported separately after implementation.\\
+\hline
+The final GAT-GRU model has not yet been trained. & Graph readiness is a dataset/protocol result, not a final graph-model accuracy result.\\
+\hline
+Random Forest and residual LSTM results come from different experimental frames. & They should be compared carefully; the future graph protocol must use its own matched baselines.\\
+\hline
+Graph-era validation remains sparser than the final test era. & Validation metrics may be noisier and should be accompanied by node-support diagnostics.\\
+\hline
+Open-Meteo weather is a modeled/reanalysis source. & Local wind and terrain effects may be imperfectly represented at individual stations.\\
+\hline
+\pmfive{} missingness is not imputed. & The project avoids synthetic pollution values, but fewer supervised examples are available.\\
+\hline
+Explainability outputs are pending. & Current interpretability claims are limited to data/model diagnostics, not final user-facing explanations.\\
+\hline
+\end{tabularx}
+\end{table}
+
+These limitations define the boundary of what has actually been proven. The
+strongest completed claim is that the data, baselines, residual temporal
+formulation and graph protocol are ready for the central GAT-GRU experiment. The
+report deliberately avoids claiming final spatial model improvement until that
+experiment is run on the frozen protocol.
+
+\section{Part A Acceptance Summary}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Part A synopsis acceptance summary}
+\label{tab:acceptance}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.94\linewidth}{|p{0.38\linewidth}|Y|}
+\hline
+\textbf{Guideline expectation} & \textbf{How this report addresses it}\\
+\hline
+Show whether targeted Part A objectives were achieved. & Objective-wise table and evidence-based completion status are provided.\\
+\hline
+Briefly present each section/chapter. & Objectives, methodology, results and remaining work are summarized with focused detail.\\
+\hline
+Emphasize Results and Analysis. & The largest chapter is Results and Analysis, covering data correction, benchmarks, LSTM and graph protocol.\\
+\hline
+Demonstrate progress and achievements. & Completed pipeline artifacts, validation counts, model metrics and graph dataset statistics are reported.\\
+\hline
+Keep effective length within 25 pages. & The report is structured to fit the requested synopsis length limit.\\
+\hline
+\end{tabularx}
+\end{table}
+
+\section{Overall Part A Analysis}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Evidence-based summary of completed and incomplete components}
+\label{tab:overall}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.94\linewidth}{|p{0.31\linewidth}|p{0.15\linewidth}|Y|}
+\hline
+\textbf{Component} & \textbf{Status} & \textbf{Defense interpretation}\\
+\hline
+Canonical data and temporal validation & Complete & Hourly data/targets are scientifically reliable.\\
+\hline
+Classical baselines and fair evaluation & Complete & RF is best held-out learned RMSE model; Persistence remains strong MAE reference.\\
+\hline
+24-hour direct and residual LSTM & Complete & Residual formulation is the strongest validation-only temporal baseline.\\
+\hline
+Static and dynamic wind-aware graph & Complete & Directed candidate topology and source-wind edge weights are validated.\\
+\hline
+Snapshots, masks and graph windows & Complete & Sparse fixed-node graph representation is implemented.\\
+\hline
+Graph-specific Policy-B protocol & Complete & 41 context / 39 supervised node dataset is frozen for training.\\
+\hline
+GAT/GAT-GRU forecasting & Remaining & Immediate Part B modeling milestone.\\
+\hline
+Virtual nodes, XAI and dashboard & Remaining & Application/evaluation objectives after graph-model validation.\\
+\hline
+\end{tabularx}
+\end{table}
+
+Overall, Part A has achieved the foundation needed for the central research
+experiment. The main contribution so far is not only a set of model scores, but a
+reliable experimental platform: corrected \pmfive{} intervals, fair benchmarks,
+residual temporal learning and a frozen wind-aware graph protocol.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Part A deliverable artifacts ready for Part B}
+\label{tab:part-a-artifacts}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{0.94\linewidth}{|p{0.34\linewidth}|Y|}
+\hline
+\textbf{Artifact} & \textbf{Use in the remaining project}\\
+\hline
+Canonical hourly \pmfive{} layer & Provides validated one-hour targets and lag/rolling features without timestamp ambiguity.\\
+\hline
+Matched benchmark frame & Keeps Persistence, Ridge, Random Forest and XGBoost comparisons fair on the same rows.\\
+\hline
+Residual temporal baseline & Provides the strongest completed sequence-model reference before graph training.\\
+\hline
+Directed wind-aware graph assets & Supplies corrected node identity, distance, bearing and dynamic edge weights.\\
+\hline
+Frozen Policy-B graph protocol & Defines the 41 context nodes, 39 supervised nodes, masks and graph-window split for Part B.\\
+\hline
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------
+% Chapter 4
+% ------------------------------------------------------------
+\chapter{REMAINING WORK}
+
+\section{Immediate Modeling Work}
+
+\begin{enumerate}
+    \item Implement and validate the Policy-B graph loader, preserving fixed
+    node/edge ordering, masks and train-only scaling.
+    \item Train a simple graph baseline first to verify batching, masked loss and
+    edge-weight handling.
+    \item Implement the residual GAT-GRU or selected ST-GNN using the residual
+    target that succeeded in LSTM validation.
+    \item Run controlled graph ablations comparing no-graph, static graph and
+    dynamic wind graph variants on the same protocol.
+    \item Freeze architecture and hyperparameters before final graph test
+    evaluation.
+\end{enumerate}
+
+\section{Completion of Original Project Scope}
+
+After the graph model is validated, the remaining project objectives are:
+\begin{itemize}
+    \item Extend forecasting from the established one-hour task to 6-, 12- and
+    24-hour horizons where data support is adequate.
+    \item Implement leakage-safe hidden-station or leave-one-station-out
+    validation before presenting virtual-node predictions.
+    \item Extract graph attention or edge influence and add feature-level
+    attribution such as SHAP, without presenting attribution as causality.
+    \item Convert \pmfive{} forecasts to AQI categories as post-processing while
+    keeping concentration-level error as the main scientific metric.
+    \item Build the FastAPI/service interface and React map/dashboard after the
+    model input-output contract is stable.
+    \item Complete reproducibility checks, end-to-end testing, final
+    documentation and defense demonstration preparation.
+\end{itemize}
+
+The recommended execution order is: Policy-B graph loader, simple graph
+baseline, residual GAT-GRU, graph/wind ablation, final test evaluation and then
+virtual-node, explainability and dashboard integration. Completion will be
+checked through reproducible masked batches, verified spatial message passing,
+stable validation training, static-versus-dynamic wind comparison, frozen-test
+metrics and leakage-safe visualization outputs. The expected deliverables are
+the graph loader, graph baseline, residual GAT-GRU experiment, graph ablations,
+hidden-station validation, explainability outputs, dashboard prototype and final
+reproducibility artifacts.
+
+\end{document}

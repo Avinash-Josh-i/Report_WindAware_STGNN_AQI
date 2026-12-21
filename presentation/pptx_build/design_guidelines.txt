@@ -1,0 +1,58 @@
+--- PAGE 1 ---
+Slide Design Guidelines
+Dinesh Baniya Kshatri
+Lecturer
+(M.Sc. Coordinator + B.E. Project Coordinator + Lab In-charge)
+Department of Electronics and Computer Engineering
+Institute of Engineering, Thapathali Campus
+September 26, 2020
+--- PAGE 2 ---
+Cover Slide – Design / Contents
+• Plain and white background with black text
+• Presentation title – (Arial, bold, 44)
+• Team members – (Arial, bold, 22)
+• Name and Roll Number
+• Department name – (Arial, 20)
+• Institute and campus name – (Arial, 20)
+• Presentation date – (Arial, 20)
+9/26/2020 Prepared by: Dinesh Baniya Kshatri 2
+--- PAGE 3 ---
+General Slide Template
+• Background should be plain and white
+• Slide text should be black
+• Text in tables / figures / equations should be black
+• Animations should be avoided
+• Slide footer (except on cover slide):
+• Presentation date on the left
+• Slide number on the right
+9/26/2020 Prepared by: Dinesh Baniya Kshatri 3
+--- PAGE 4 ---
+Slide Titles
+• Titles should be concise
+• Titles should focus on one idea per slide
+• Titles should be relevant to slide contents
+• Titles should be centered
+• Title font type and style = Arial and Bold
+• Title font size = 36 (min), 40 (max)
+9/26/2020 Prepared by: Dinesh Baniya Kshatri 4
+--- PAGE 5 ---
+Slide Text
+• Lines should be left justified
+• Maximum of 6 main bullets per slide
+• Can use sub-bullets (limited to 2 or 3)
+• Maximum of 8 words per bullet
+• Text font type and size:
+• Font type = Arial
+• Font size = 28 (main bullet), 24 (sub-bullet)
+9/26/2020 Prepared by: Dinesh Baniya Kshatri 5
+--- PAGE 6 ---
+Slide Figures & Tables
+• One image / chart / graph / table per slide
+• Text in images / charts / graphs / tables:
+• Font size = 24 (min), type = Arial, color = black
+• Applies to axis labels / units
+• High resolution images (> 300 pixels per inch)
+• Lines in charts / graphs / tables:
+• Line color = black
+• Variable line styles for multiple lines (use legends)
+9/26/2020 Prepared by: Dinesh Baniya Kshatri 6

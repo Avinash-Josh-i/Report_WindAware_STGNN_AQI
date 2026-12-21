@@ -1,0 +1,95 @@
+\chapter{REQUIREMENT ANALYSIS}
+
+
+\section{Project Requirements}
+
+
+\subsection{Software Requirements}
+
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Software Requirements}
+    \label{tab:software_requirements}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{0.94\linewidth}{|X|X|}
+        \hline
+        \textbf{Category} & \textbf{Tools / Technologies} \\
+        \hline
+        Programming Language & Python 3.12 \\
+        \hline
+        Data Processing & Python, pandas, NumPy, scikit-learn \\
+        \hline
+        Deep Learning & PyTorch, PyTorch Geometric, SHAP \\
+        \hline
+        Forecasting Models (implemented) & Persistence, diurnal persistence, Ridge regression, Random Forest, XGBoost, LSTM, GRU, static distance GAT-GRU, wind dynamic GAT-GRU \\
+        \hline
+        Data Sources & OpenAQ v3 API, Open-Meteo Historical Weather API \\
+        \hline
+        Visualization & Matplotlib \\
+        \hline
+        Testing and Validation & pytest (automated leakage and alignment tests), automated dataset validation checks \\
+        \hline
+        Database and Storage & CSV and compressed NumPy files for datasets, local storage for models, logs, and experiment results \\
+        \hline
+        Version Control / Environment & Git, GitHub, Python virtual environment \\
+        \hline
+        Explainability (planned) & SHAP, attention-weight analysis \\
+        \hline
+        Backend and Frontend (planned) & FastAPI with REST services, React with Leaflet or Mapbox and Recharts \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+
+\subsection{Hardware Requirements}
+
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Hardware Requirements}
+    \label{tab:hardware_requirements}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{0.94\linewidth}{|X|X|}
+        \hline
+        \textbf{Requirement} & \textbf{Description} \\
+        \hline
+        Development machine & Personal laptop with an 8 core CPU and 11.8~GB RAM running Windows 11, used for data collection, preprocessing, model training, and evaluation \\
+        \hline
+        Model training & CPU only training with PyTorch. Training runs were executed in parallel (two to five worker processes) with memory monitoring \\
+        \hline
+        GPU / Cloud compute & Free GPU resources such as Google Colab or Kaggle may be used for larger experiments in the next phase \\
+        \hline
+        Storage & About 2~GB for raw and processed datasets and about 10~MB for trained models and results \\
+        \hline
+        Internet access & Required for API-based data collection (OpenAQ, Open-Meteo) \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+
+\section{Feasibility Study}
+
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Feasibility Study Summary}
+    \label{tab:feasibility_study_summary}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{0.94\linewidth}{|X|X|}
+         \hline
+        \textbf{Feasibility Type} & \textbf{Summary} \\
+        \hline
+        \textbf{Technical} & Demonstrated. The complete pipeline: data collection from OpenAQ and Open-Meteo, preprocessing, wind aware graph construction, and GAT-GRU training and evaluation has been implemented with freely available libraries (pandas, scikit-learn, PyTorch). The graph attention layer was implemented directly in PyTorch and verified against a reference implementation, and 16 automated tests confirm leakage safety and correct data alignment. \\
+        \hline
+        \textbf{Operational} & The system operates as an offline trained research prototype. No physical sensor deployment is required, since it uses publicly available historical data. The full pipeline can be re-run end to end from a single driver script. \\
+        \hline
+        \textbf{Economic} & All tools and datasets used are free and open source, and all training was completed on an existing personal laptop. Remaining costs are limited to internet access, optional hosting for the dashboard demonstration, printing and paid cloud resources (for further optimized training). \\
+        \hline
+        \textbf{Schedule} & The project is developed in phases. The data pipeline, baseline models, wind aware graph construction, and GAT-GRU model with its controlled comparisons are complete. The remaining phases: final held out evaluation, virtual node estimation, explainability, and the dashboard build directly on the completed framework. \\
+        \hline
+    \end{tabularx}
+\end{table}

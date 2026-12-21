@@ -1,0 +1,256 @@
+\documentclass[14pt]{thapathali}
+
+\projecttitle{EXPLAINABLE WIND-AWARE SPATIO-TEMPORAL GRAPH NEURAL NETWORK FOR AIR QUALITY FORECASTING}
+\projectsubtitle{Major Project Part-A}
+
+\newcommand{\studentone}{Aman Singh}
+\newcommand{\rollone}{THA079BCT002}
+\newcommand{\studenttwo}{Avinash Joshi}
+\newcommand{\rolltwo}{THA079BCT007}
+\newcommand{\studentthree}{Kaushik Rayamajhi}
+\newcommand{\rollthree}{THA079BCT018}
+\newcommand{\studentfour}{Nirika Lamichhane}
+\newcommand{\rollfour}{THA079BCT024}
+
+\presentername{\studentone}
+\studentroll{\rollone}
+\supervisorname{Er. Suwarna Lingden}
+\supervisortitle{Supervisor}
+\departmentname{Department of Electronics and Computer Engineering}
+\institutionname{Institute of Engineering, Thapathali Campus}
+\presentationdate{August 2026}
+\academicyear{Academic Year: 2025/2026}
+
+\csname title\endcsname[\ProjectTitle]{\ProjectTitle}
+\subtitle{\ProjectSubtitle}
+\author[\studentone]{\studentone, \studenttwo, \studentthree, \studentfour}
+\institute[\DepartmentName]{\DepartmentName}
+\date[\PresentationDate]{\PresentationDate}
+
+\newcommand{\tightitem}[1]{\item \fontsize{20}{24}\selectfont #1}
+
+\begin{document}
+
+\begin{frame}[plain]
+    \vspace{0.35cm}
+    \begin{center}
+        {\fontsize{26}{31}\selectfont\bfseries EXPLAINABLE WIND-AWARE\par}
+        {\fontsize{24}{29}\selectfont\bfseries SPATIO-TEMPORAL GRAPH NEURAL NETWORK\par}
+        {\fontsize{24}{29}\selectfont\bfseries FOR AIR QUALITY FORECASTING\par}
+    \end{center}
+    \vspace{0.65cm}
+    \begin{columns}[t,onlytextwidth]
+        \begin{column}{0.5\textwidth}
+            {\fontsize{14}{17}\selectfont\bfseries \studentone{} (\rollone)}\\[4pt]
+            {\fontsize{14}{17}\selectfont\bfseries \studentthree{} (\rollthree)}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            {\fontsize{14}{17}\selectfont\bfseries \studenttwo{} (\rolltwo)}\\[4pt]
+            {\fontsize{14}{17}\selectfont\bfseries \studentfour{} (\rollfour)}
+        \end{column}
+    \end{columns}
+    \vspace{0.5cm}
+    \begin{center}
+        {\fontsize{13}{16}\selectfont \DepartmentName}\par
+        {\fontsize{13}{16}\selectfont \InstitutionName}\par
+        {\fontsize{13}{16}\selectfont \PresentationDate}
+    \end{center}
+\end{frame}
+
+\begin{frame}{Objectives}
+\begin{itemize}
+    \tightitem{To build a wind-aware dynamic graph from PM2.5 and meteorological data, incorporating distance, correlation, wind factors, and virtual nodes for spatial modeling}
+    \tightitem{To develop and evaluate GAT-GRU and baseline models for PM2.5 forecasting with an explainable dashboard showing forecasts, AQI, spatial patterns, virtual nodes, and model insights}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Methodology: System Block Diagram}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.98\textwidth,height=0.78\textheight,keepaspectratio]{src/images/sys_diagram.png}
+\end{figure}
+\end{frame}
+
+\begin{frame}{Dataset Exploration}
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Dataset Item} & \textbf{Value}\\
+\midrule
+Canonical PM2.5 datasets & 56\\
+Prepared datasets & 53\\
+Eligible split datasets & 51\\
+Prepared rows & 201,658\\
+Chronological split & 70 / 15 / 15\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Mathematical Modeling}
+\centering
+\vspace{0.7cm}
+{\fontsize{20}{24}\selectfont\bfseries Wind components}\par
+\vspace{0.3cm}
+{\fontsize{22}{26}\selectfont $u(t)=-s(t)\sin(\phi(t))$}\par
+\vspace{0.2cm}
+{\fontsize{22}{26}\selectfont $v(t)=-s(t)\cos(\phi(t))$}\par
+\vspace{0.8cm}
+{\fontsize{20}{24}\selectfont\bfseries Residual target}\par
+\vspace{0.3cm}
+{\fontsize{22}{26}\selectfont $\Delta y(t+1)=PM2.5(t+1)-PM2.5(t)$}
+\end{frame}
+
+\begin{frame}{Algorithm Workflow}
+\begin{enumerate}
+    \tightitem{Validate hourly data}
+    \tightitem{Build 24-hour windows}
+    \tightitem{Train temporal baseline}
+    \tightitem{Apply graph masks}
+    \tightitem{Train residual GAT-GRU}
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Overall Working}
+\begin{itemize}
+    \tightitem{Hourly PM2.5 and weather records are synchronized station-wise}
+    \tightitem{The model predicts PM2.5 exactly one hour ahead}
+    \tightitem{Input and target masks preserve missing PM2.5 without imputation}
+    \tightitem{Source-station wind controls directed dynamic graph edge weights}
+    \tightitem{The final model predicts residual correction over Persistence}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Result: Temporal Validation}
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{Validation Item} & \textbf{Before} & \textbf{After}\\
+\midrule
+Invalid transitions & 4,501 & 0\\
+Duplicate merged timestamps & Present & 0\\
+Lag-1 correctness & 98.97\% & 100\%\\
+Lag-24 correctness & 97.77\% & 100\%\\
+Rolling-24 correctness & 97.77\% & 100\%\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Result: Classical Baselines}
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Model} & \textbf{Pooled Test RMSE}\\
+\midrule
+Persistence & 12.083\\
+Ridge & 12.591\\
+Random Forest & \textbf{11.653}\\
+XGBoost & 11.813\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Result: Feature Ablation}
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Variant} & \textbf{Validation RMSE}\\
+\midrule
+History & 13.407\\
+History + Time & 12.499\\
+History + Weather & 12.497\\
+History + Wind & \textbf{12.449}\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Result: Temporal Models}
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Model} & \textbf{Validation RMSE}\\
+\midrule
+Persistence & 11.848\\
+Random Forest & 12.233\\
+Direct LSTM & 15.021\\
+Residual LSTM & \textbf{10.588}\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Result: Policy-B Graph Dataset}
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Protocol Item} & \textbf{Value}\\
+\midrule
+Context graph nodes & 41\\
+Supervised forecast nodes & 39\\
+Directed context edges & 204\\
+Train windows & 3,691\\
+Validation windows & 718\\
+Test windows & 795\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Analysis: Model Comparison}
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Model} & \textbf{Main Finding}\\
+\midrule
+Persistence & Best MAE reference\\
+Ridge & Does not beat Persistence\\
+Random Forest & Best held-out RMSE\\
+Direct LSTM & Valid negative result\\
+Residual LSTM & Best validation RMSE\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Analysis: Error Reasons}
+\begin{itemize}
+    \tightitem{Persistence is highly competitive because PM2.5 changes slowly hour-to-hour}
+    \tightitem{Very low station-level target variance can distort macro R2}
+    \tightitem{Station deployment timing is uneven across the monitoring network}
+    \tightitem{Local wind features show heterogeneous effects across stations}
+    \tightitem{Sparse masks are unavoidable for graph-window training}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Demo Progress}
+\begin{itemize}
+    \tightitem{Canonical hourly data pipeline runs from raw sources to prepared splits}
+    \tightitem{Baseline evaluation scripts reproduce matched-row comparison results}
+    \tightitem{Residual LSTM baseline is implemented and validation-tested}
+    \tightitem{Static graph, dynamic wind edges, snapshots, and windows are generated}
+    \tightitem{Policy-B graph protocol is frozen for graph-model training}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Completed And Remaining Tasks}
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Completed} & \textbf{Remaining}\\
+\midrule
+Canonical hourly data & Policy-B graph loader\\
+Fair baseline frame & Simple graph baseline\\
+Residual LSTM baseline & Residual GAT-GRU\\
+Dynamic wind edges & Graph ablation study\\
+Policy-B graph protocol & Dashboard and XAI\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{References}
+\begin{itemize}
+    \tightitem{OpenAQ API documentation for PM2.5 measurements and hourly intervals}
+    \tightitem{Open-Meteo Historical Weather API for station-coordinate meteorology}
+    \tightitem{Major Project Synopsis, Thapathali Campus format}
+    \tightitem{Post-Midterm Development and Research Record}
+    \tightitem{Detailed IEEE references are included in the submitted report}
+\end{itemize}
+\end{frame}
+
+\end{document}

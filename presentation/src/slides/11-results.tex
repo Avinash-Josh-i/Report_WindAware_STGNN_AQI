@@ -1,0 +1,58 @@
+% ============================================
+% RESULTS
+% ============================================
+
+\begin{frame}{Results [1]\\Baseline Model Comparison}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.72\textwidth,height=0.62\textheight,keepaspectratio]{src/images/fig_model_comparison.png}
+    \end{figure}
+    \vspace{-0.3cm}
+    \begin{center}
+        \fontsize{11}{13}\selectfont Persistence remains strongest: MAE 6.723, RMSE 10.500, $R^2=0.708$.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Results [2]\\Regularization Stabilized Regression}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.72\textwidth,height=0.62\textheight,keepaspectratio]{src/images/fig_ols_vs_ridge_scatter.png}
+    \end{figure}
+    \vspace{-0.3cm}
+    \begin{center}
+        \fontsize{11}{13}\selectfont Ridge with pruned features recovered mean $R^2$ from -2.982 to 0.448.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Results [3]\\Most Stations Generalize Reasonably}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.80\textwidth,height=0.62\textheight,keepaspectratio]{src/images/fig_station_r2.png}
+    \end{figure}
+    \vspace{-0.3cm}
+    \begin{center}
+        \fontsize{11}{13}\selectfont 47 of 49 stations achieved positive $R^2$ after pruning redundant features.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Results [4]\\Timestamp Continuity Explains Outliers}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.80\textwidth,height=0.62\textheight,keepaspectratio]{src/images/fig_timestamp_validity.png}
+    \end{figure}
+    \vspace{-0.3cm}
+    \begin{center}
+        \fontsize{11}{13}\selectfont Gothatar has a 2,906-hour gap; Ramkot has a 1,099-hour gap.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Results [5]\\Actual vs Predicted PM2.5}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.90\textwidth,height=0.62\textheight,keepaspectratio]{src/images/fig_timeseries_good_station.png}
+    \end{figure}
+    \vspace{-0.3cm}
+    \begin{center}
+        \fontsize{11}{13}\selectfont A representative station shows Ridge predictions tracking the test series.
+    \end{center}
+\end{frame}

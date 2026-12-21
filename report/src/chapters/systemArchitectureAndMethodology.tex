@@ -1,0 +1,443 @@
+\chapter{SYSTEM ARCHITECTURE AND METHODOLOGY}
+
+\section{System Block Diagram/Architecture}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{src/images/figures/sys_diagram.png}
+    \caption{System Block Diagram}
+    \label{fig:sys_diagram}
+\end{figure}
+
+
+
+\section{Description of Working Principle}
+
+The system works as a wind aware air quality forecasting framework for short term PM$_{2.5}$ prediction. It combines air quality data, meteorological data, dynamic graph construction, and spatio-temporal deep learning, and is designed to be extended with explainability and dashboard based visualization. The working principle is described in the following subsections.
+
+\subsection{Study Area, Stations and Data Access Status}
+
+The study area of this project is Kathmandu Valley, Nepal, covering urban and semi-urban areas of Kathmandu, Lalitpur, and Bhaktapur. 
+
+Automated station discovery through the OpenAQ platform identified 56 PM$_{2.5}$ sensors within 25~km of central Kathmandu. Hourly PM$_{2.5}$ data were downloaded for all 56 sensors without failure, and hourly meteorological data were obtained for each station location from the Open-Meteo archive. After preprocessing, 51 sensors provided sufficient usable data as five sensors were excluded because they had no usable rows or fewer than 100 valid hourly records.
+
+Because the sensors were installed at different times, their monitoring periods differ considerably. To obtain a common time period in which the network operates together, the graph experiments use a core cohort (referred to as Policy-B) of 41 stations active from 26 November 2025. Of these, 39 stations are forecast targets and the remaining two have no PM$_{2.5}$ observations in the training period and act as context nodes only.
+
+Each monitoring station is represented as a node in a graph. Relationships between stations are defined by their nearest geographical neighbours, and each directed connection is weighted every hour using geographical distance, the bearing between stations, wind direction, and wind speed.
+
+\subsection{Dataset Description}
+
+The model ready dataset uses PM$_{2.5}$ concentration as the target variable and meteorological variables as input features. Temperature, relative humidity, dew point, surface pressure, wind speed, and wind direction are obtained from the Open-Meteo archive at hourly resolution. Wind speed and direction are particularly important for modeling the transport of airborne pollutants between stations. They are converted into eastward ($u$) and northward ($v$) wind components for the model and are also used to compute the wind aware edge weights.
+
+\Cref{tab:integrated_dataset_sample} presents the proposed structure of the integrated dataset. The values are illustrative examples included only to demonstrate the merged data organization.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Illustrative Sample of the Integrated Dataset}
+    \label{tab:integrated_dataset_sample}
+    \renewcommand{\arraystretch}{1.2}
+    \setlength{\tabcolsep}{4pt}
+
+    \begin{tabularx}{0.94\linewidth}{|
+        >{\raggedright\arraybackslash}p{2.6cm}|
+        >{\raggedright\arraybackslash}p{2.0cm}|
+        >{\centering\arraybackslash}p{1.5cm}|
+        >{\centering\arraybackslash}p{1.5cm}|
+        >{\centering\arraybackslash}p{1.5cm}|
+        >{\raggedright\arraybackslash}X|}
+        \hline
+        \textbf{Timestamp} & \textbf{Station} & \textbf{PM$_{2.5}$} & \textbf{Temp.} & \textbf{Wind Spd.} & \textbf{Other Features} \\
+        \hline
+
+        2026-01-01 01:00 &
+        Ratnapark &
+        72.4 &
+        5.3 &
+        1.8 &
+        RH, temperature, pressure, dew point, wind direction \\
+        \hline
+
+        2026-01-01 01:00 &
+        Khumaltar &
+        58.7 &
+        5.1 &
+        2.1 &
+        RH, temperature, pressure, dew point, wind direction \\
+        \hline
+
+        2026-01-01 01:00 &
+        Bhaktapur &
+        64.9 &
+        4.7 &
+        1.5 &
+        RH, temperature, pressure, dew point, wind direction \\
+        \hline
+
+    \end{tabularx}
+\end{table}
+
+In \Cref{tab:integrated_dataset_sample}, PM$_{2.5}$ is expressed in $\mu$g/m$^3$, temperature in degrees Celsius, relative humidity (RH) as a percentage, surface pressure in hPa, wind speed (at 10~m) in km/h, and wind direction in degrees, measured as the direction from which the wind blows. Dew point and precipitation are also stored in each record but are not shown here.
+
+\subsection{Input Variables, Resolution and Prediction Target}
+
+The model uses hourly air quality and meteorological observations from all stations in the graph. Let $N$ represent the number of stations and $F$ the number of input features. At each time step $t$, the observations are represented as a node feature matrix:
+
+\begin{equation}
+X_t \in \mathbb{R}^{N \times F}
+\label{eq:node_features}
+\end{equation}
+
+wwhere each row represents a station and each column represents a pollutant, meteorological, or temporal feature. In the implemented system, $N = 41$ and each station has $F = 11$ features: PM$_{2.5}$, hour of day and month, each encoded as a sine cosine pair, temperature, relative humidity, surface pressure, and dew point and the wind components $u$ and $v$. Because low cost sensor data contain gaps, each feature is accompanied by a binary observed flag indicating whether the value was actually measured, giving 22 input channels per station and hour.
+
+The model reads a sliding window of the past 24 hours and forecasts PM$_{2.5}$ at four horizons, $h \in \{1, 6, 12, 24\}$ hours, with 6 hours as the primary horizon. For station $i$ and horizon $h$, the target value is denoted $y_i^{(t+h)}$ and the model prediction $\hat{y}_i^{(t+h)}$.
+
+Instead of predicting the absolute concentration directly, the model predicts the change in PM$_{2.5}$ relative to the current value, known as the residual target:
+
+\begin{equation}
+r_i^{(h)}(t) = y_i^{(t+h)} - y_i^{(t)}
+\label{eq:residual_target}
+\end{equation}
+
+The absolute forecast is then reconstructed by adding the predicted change to the current observation:
+
+\begin{equation}
+\hat{y}_i^{(t+h)} = y_i^{(t)} + \hat{r}_i^{(h)}(t)
+\label{eq:reconstruction}
+\end{equation}
+
+This formulation removes differences in pollution level between stations, makes the persistence forecast the natural starting point (a predicted change of zero), and allows the model to focus on learning how pollution will evolve. All evaluation metrics are computed on the reconstructed absolute concentrations. The task is therefore a multi-horizon regression problem. Air quality categories such as good, moderate, and unhealthy can be derived from the predicted PM$_{2.5}$ values in a later post processing stage using standard AQI thresholds.
+
+\subsection{Data Preprocessing}
+
+The air quality and meteorological data are obtained from two independent sources and therefore pass through an automated, multi-stage preprocessing pipeline before graph construction and model training. Each stage is validated automatically, and the pipeline can be rerun end to end from a single driver script.
+
+\textbf{Canonical hourly alignment and data cutoff.} PM$_{2.5}$ observations are converted into a canonical hourly layer in which each record represents one clock hour in Nepal time, labelled at the end of its measurement interval. Records that do not fall on a clock hour are removed, and duplicate timestamps and invalid intervals are checked for. The PM$_{2.5}$ records are then merged with the hourly meteorological records of the same station on the common hourly timeline. A strict data cutoff of 11 July 2026, 23:00 Nepal time is enforced during download, canonical alignment, and merging, so that no later observation can enter the study.
+
+\textbf{Quality control.} Instead of statistical outlier removal, two simple and causal quality rules are applied to PM$_{2.5}$, each using only information available up to the current hour. Values outside the physically plausible range of 0--1000~$\mu$g/m$^3$ are flagged, and values that end a run of six or more identical consecutive hourly readings are flagged as a stuck sensor. Flagged values are treated as missing. Because the rules use fixed thresholds, they cannot leak information from the validation or test periods.
+
+\textbf{Missing values.} Gaps in the sensor data are not filled by interpolation, because interpolation can use future observations and would create values the model might mistake for real measurements. Instead, missing inputs are set to zero after standardization, which corresponds to the training average, and the observed flag tells the model which values are real. Training targets are used only when the target station has complete PM$_{2.5}$ observations over the full 24-hour input window and a valid observation at the forecast time.
+
+\textbf{Standardization.} The input variables have different units and ranges. To ensure stable neural network training, each feature is standardized using statistics computed from the training period only:
+
+\begin{equation}
+X_{std} = \frac{X - \mu_{train}}{\sigma_{train}}
+\label{eq:standardization}
+\end{equation}
+
+where $\mu_{train}$ and $\sigma_{train}$ are the mean and standard deviation of the feature over the training timestamps. 
+Standardization was preferred to Min-Max scaling because it is more robust to the heavy right tail of PM$_{2.5}$ concentrations. The residual targets are standardized separately for each forecast horizon, again using training data only.
+
+\textbf{Window construction.} After preprocessing, the hourly data are arranged into a three-dimensional array of 4,637 hours $\times$ 41 stations $\times$ 11 features for the development period. Fixed 24-hour input windows are then extracted with a sliding window approach. A window and its targets must lie entirely within a single data split, so no window crosses the boundary between training and validation data.
+
+The output of the preprocessing stage is a clean, synchronized, standardized, and leakage safe dataset that passed 28 automated validation checks and is used for graph construction and spatio-temporal forecasting.
+
+\subsection{Wind Aware Dynamic Graph Construction}
+
+The system models the monitoring stations as a directed graph whose edge weights change every hour with the wind. The graph at time $t$ is defined as:
+
+\begin{equation}
+G_t = (V, E, W_t)
+\label{eq:graph}
+\end{equation}
+
+where $V$ is the set of stations, $E$ is a fixed set of directed candidate edges, and $W_t$ contains the edge weights at time $t$.
+
+\textbf{Candidate edges.} The Haversine distance between all pairs of stations is computed from their latitude and longitude. Each station is connected to its $K = 5$ nearest neighbours, if either station of a pair selects the other, the pair is connected, and each connected pair is represented by two directed edges, one in each direction. Restricted to the 41 Policy-B stations, this produces 204 directed candidate edges. In addition, each station receives a self-loop so that it always retains its own information. The resulting graph is connected, contains no isolated stations, and gives each station between three and seven neighbours (median five), with edge lengths between 0.30 and 5.01~km.
+
+\textbf{Distance factor.} Spatial proximity is modeled with an exponential decay:
+
+\begin{equation}
+f_d(j,i) = \exp\left(-\frac{d_{ji}}{\lambda}\right)
+\label{eq:distance_factor}
+\end{equation}
+
+where $d_{ji}$ is the Haversine distance between stations $j$ and $i$, and $\lambda = 1.93$~km is the median candidate edge length, computed automatically from the station coordinates.
+
+\textbf{Wind aware edge weight.} The key feature of the graph is that the strength of each directed edge depends on whether the wind can carry air from the source station $j$ towards the target station $i$. The wind's transport direction is obtained by adding 180\textdegree{} to the reported wind direction, and $\delta$ denotes the angle between this transport direction and the bearing from $j$ to $i$. The wind weight of edge $j \rightarrow i$ at hour $t$ is:
+
+\begin{equation}
+w_{ji}(t) = \max(0, \cos\delta)\, \mathbb{I}[\delta < 90^\circ] \cdot \frac{v_j(t)}{v_j(t) + 5} \cdot \exp\left(-\frac{d_{ji}}{\lambda}\right)
+\label{eq:wind_weight}
+\end{equation}
+
+where $v_j(t)$ is the wind speed at the source station in km/h. The first factor is largest when the wind blows directly from $j$ towards $i$ and becomes zero when the wind blows sideways or in the opposite direction. The second factor increases with wind speed but saturates, so that very strong winds do not dominate. The third factor gives nearby stations more influence. The weight is set to zero when the wind is calm (below 0.5~km/h), and only wind observed up to hour $t$ is used, so no future information enters the graph.
+
+At each hour, an edge is used only if both of its stations have valid input data. For comparison, a static distance graph is also constructed, in which every edge has the constant weight $f_d(j,i)$. A third configuration removes the graph entirely. These three configurations allow the contribution of the graph and of the wind information to be measured separately.
+
+A PM$_{2.5}$ correlation edge feature was also considered during design.
+
+
+\subsection{Virtual Node Construction for Unmonitored Locations}
+
+Estimating air pollution at locations without monitoring stations is a planned extension of this project for the next phase. Monitoring stations are limited and cannot represent every road, neighbourhood, or residential area. The system is therefore designed so that selected map locations can be added to the graph as virtual nodes.
+
+A virtual node represents an unmonitored geographic location. Unlike a physical station, it has no PM$_{2.5}$ readings, so its connections will be built only from information genuinely available at that location: coordinates, distances to nearby stations, and meteorological conditions. PM$_{2.5}$ correlation cannot be used because the location has no pollutant observations. Stations that are closer or located upwind will be assigned stronger influence, using the same wind aware weighting equation.
+
+Formally, if there are $N$ real stations and $V$ virtual nodes, the graph is expanded to:
+
+\begin{equation}
+N' = N + V
+\label{eq:virtual_nodes}
+\end{equation}
+
+where $N'$ is the total number of real and virtual nodes. The model then produces estimates for both physical stations and virtual locations, enabling a more continuous pollution map.
+
+The approach will be validated with a leave-one-station-out strategy: one real station is temporarily treated as a virtual node, its PM$_{2.5}$ values are hidden from the model, and the predicted values are compared with its actual readings. Inverse distance weighting (IDW) will serve as the spatial baseline for this experiment.
+
+
+\subsection{Spatio-Temporal Forecasting Model}
+
+The system uses a hybrid Graph Attention Network and Gated Recurrent Unit (GAT-GRU) architecture to model both spatial and temporal dependencies. The graph attention component mixes information between neighbouring stations at each hour, and the GRU learns how each station's state evolves over the 24-hour input window.
+
+\textbf{Input projection.} At each hour, the 22 input values of each station are mapped to a 64-dimensional embedding by a learnable linear layer:
+
+\begin{equation}
+h_i^t = W_{in}\, x_i^t + b_{in}
+\label{eq:input_projection}
+\end{equation}
+
+\textbf{Graph attention layer.} Spatial influence is learned by an edge aware graph attention layer based on GATv2. For a target station $i$ and an incoming edge from station $j$ (including the self-loop), an attention score is computed that combines the information of both stations and the edge attribute $a_{ji}(t)$, which is the wind weight $w_{ji}(t)$ in the wind dynamic model:
+
+\begin{equation}
+e_{ji}^t = \mathbf{a}^{\top} \,\mathrm{LeakyReLU}\left( W_s h_j^t + W_d h_i^t + W_e\, a_{ji}(t) \right)
+\label{eq:attention_logit}
+\end{equation}
+
+Scores of edges whose stations lack valid data are masked out. The remaining scores are normalized with a softmax over all incoming edges of station $i$:
+
+\begin{equation}
+\alpha_{ji}^t = \frac{\exp(e_{ji}^t)}{\sum_{k \in \mathcal{N}(i) \cup \{i\}} \exp(e_{ki}^t)}
+\label{eq:attention_softmax}
+\end{equation}
+
+and the information from all neighbours is aggregated as a weighted sum:
+
+\begin{equation}
+h_i'^{\,t} = W_o \sum_{j \in \mathcal{N}(i) \cup \{i\}} \alpha_{ji}^t\, W_s h_j^t
+\label{eq:attention_aggregation}
+\end{equation}
+
+The layer uses four attention heads in parallel. The aggregated information is added to the station's original embedding through a residual connection, followed by layer normalization:
+
+\begin{equation}
+H_i^t = \mathrm{LayerNorm}\left( h_i^t + \mathrm{Dropout}\left(\mathrm{ELU}(h_i'^{\,t})\right) \right)
+\label{eq:gat_update}
+\end{equation}
+
+The attention coefficient $\alpha_{ji}^t$ indicates how much station $j$ contributes to station $i$ at time $t$. In this design, the wind weight acts as a physical prior that enters the attention score as an input feature, the model learns how strongly to use it. The same layer, with shared weights, is applied to each of the 24 hours.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{src/images/figures/spatial_modeling.png}
+    \caption{Spatial modeling using graph attention}
+    \label{fig:spatial_modeling}
+\end{figure}
+
+\textbf{Temporal modeling.} The spatially mixed embeddings of each station over the 24-hour window, $H_i^{t-23}, \ldots, H_i^{t}$, are processed in order by a GRU with 64 hidden units. Its hidden state is updated at every hour:
+
+\begin{equation}
+z_i^t = \mathrm{GRU}\left(H_i^t, z_i^{t-1}\right)
+\label{eq:gru}
+\end{equation}
+
+where $z_i^t$ is the hidden state that summarizes the station's recent evolution. This allows the model to learn short term pollution changes, the daily pollution cycle, delayed meteorological effects, and temporal persistence.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{src/images/figures/temporal_modeling.png}
+    \caption{Temporal modeling using GRU}
+    \label{fig:temporal_modeling}
+\end{figure}
+
+\textbf{Multi-horizon output.} The final hidden state is passed through a linear layer that predicts the residual change for all four horizons at once:
+
+\begin{equation}
+\hat{\mathbf{r}}_i(t) = W_r\, z_i^t + b_r, \qquad \hat{\mathbf{r}}_i(t) \in \mathbb{R}^{4}
+\label{eq:output}
+\end{equation}
+
+and the absolute forecasts are reconstructed with reconstruction equation. The model is trained with a masked mean squared error loss on the standardized residuals, averaged over valid targets and weighted equally across the four horizons, using the Adam optimizer with early stopping on the 6-hour validation error.
+
+Three model variants share exactly this architecture and differ only in the spatial layer: the wind dynamic GAT-GRU uses the hourly wind weights $w_{ji}(t)$, the static distance GAT-GRU uses the constant distance weights $f_d(j,i)$, and the no graph GRU removes the attention layer, so each station uses only its own history. This controlled design isolates the effect of the graph and of the wind information.
+
+\subsection{Explainability Module}
+
+Explainability is planned as part of the next phase, building on the implemented model. The explanation will cover spatial influence, feature contribution, and temporal importance.
+
+Spatial explainability will use the attention coefficients $\alpha_{ji}$ of the graph attention layer to show which neighbouring stations contributed most to a forecast and whether these stations are plausible upwind sources. Feature level explainability will be analyzed with SHAP to quantify how much each input variable, such as historical PM$_{2.5}$, wind, temperature, humidity, and time of day, contributes to a prediction. Temporal interpretability will examine which parts of the 24-hour input window most influence the forecast.
+
+A first interpretability analysis has already been carried out in the current phase: an edge sensitivity diagnostic, in which the edge inputs of the trained models are altered to measure how strongly the forecasts depend on the wind weights and on neighbouring stations (\Cref{chap:results}). The explanation outputs will be presented through station influence maps, attention based graph plots, feature importance charts, and timeseries plots.
+
+
+\clearpage
+\begin{samepage}
+\section{Flow Diagram}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=7mm,
+        startstop/.style={
+            ellipse,
+            draw,
+            align=center,
+            minimum width=4cm,
+            minimum height=8mm
+        },
+        process/.style={
+            rectangle,
+            draw,
+            align=center,
+            minimum width=8.6cm,
+            minimum height=8mm
+        },
+        planned/.style={
+            rectangle,
+            draw,
+            dashed,
+            align=center,
+            minimum width=8.6cm,
+            minimum height=8mm
+        },
+        arrow/.style={->, thick}
+    ]
+
+        % Nodes
+        \node[startstop] (start) {Start};
+
+        \node[process, below=of start] (collect) {Collect PM$_{2.5}$ (OpenAQ) and weather data (Open-Meteo)};
+        \node[process, below=of collect] (align) {Build canonical hourly data and apply data cutoff};
+        \node[process, below=of align] (clean) {Merge, validate and apply quality rules};
+        \node[process, below=of clean] (graph) {Construct wind-aware dynamic graph};
+        \node[process, below=of graph] (window) {Create 24-hour windows and multi-horizon targets};
+        \node[process, below=of window] (train) {Train baselines and GAT-GRU variants};
+        \node[process, below=of train] (evaluate) {Evaluate and compare on validation data};
+        \node[planned, below=of evaluate] (test) {Final evaluation on held-out test periods};
+        \node[planned, below=of test] (explain) {Generate explanations and virtual-node estimates};
+        \node[planned, below=of explain] (display) {Display results on dashboard};
+
+        \node[startstop, below=of display] (end) {End};
+
+        % Arrows
+        \draw[arrow] (start) -- (collect);
+        \draw[arrow] (collect) -- (align);
+        \draw[arrow] (align) -- (clean);
+        \draw[arrow] (clean) -- (graph);
+        \draw[arrow] (graph) -- (window);
+        \draw[arrow] (window) -- (train);
+        \draw[arrow] (train) -- (evaluate);
+        \draw[arrow] (evaluate) -- (test);
+        \draw[arrow] (test) -- (explain);
+        \draw[arrow] (explain) -- (display);
+        \draw[arrow] (display) -- (end);
+
+    \end{tikzpicture}
+
+    \caption{Air quality forecasting workflow (dashed steps are planned for the next phase)}
+    \label{fig:air_quality_flowchart}
+\end{figure}
+\end{samepage}
+
+\section{Instrumentation Tools}
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Proposed Technical Stack}
+    \label{tab:technical_stack}
+    \renewcommand{\arraystretch}{1.2}
+    \setlength{\tabcolsep}{4pt}
+
+    \begin{tabularx}{0.94\linewidth}{|
+        >{\raggedright\arraybackslash}p{3.0cm}|
+        >{\raggedright\arraybackslash}X|}
+        \hline
+        \textbf{Category} & \textbf{Tools and Technologies} \\
+        \hline
+
+        Data Processing &
+        Python, pandas, NumPy, scikit-learn \\
+        \hline
+
+        Deep Learning &
+        PyTorch (edge aware graph attention layer implemented directly in PyTorch) \\
+        \hline
+
+        Forecasting Models &
+        Persistence, diurnal persistence, Ridge regression, Random Forest, XGBoost, LSTM, GRU, static-distance and wind-dynamic GAT-GRU \\
+        \hline
+
+        Data Sources &
+        OpenAQ, Open-Meteo \\
+        \hline
+
+        Visualization &
+        Matplotlib \\
+        \hline
+
+        Testing &
+        pytest, automated dataset validation checks \\
+        \hline
+
+        Database and Storage &
+        CSV and compressed NumPy files; local storage for datasets, models, and experiment logs \\
+        \hline
+
+        Version Control &
+        Git, GitHub \\
+        \hline
+
+        Planned (next phase) &
+        SHAP for explainability; FastAPI and REST services for the backend; React with Leaflet or Mapbox and Recharts for the dashboard \\
+        \hline
+
+        Deployment &
+        Docker, local server, optional cloud deployment \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+\section{Evaluation Methodology}
+
+\subsection{Evaluation Metrics}
+
+The models are evaluated with regression metrics computed separately for each forecast horizon on the reconstructed absolute PM$_{2.5}$ concentrations, where $y_i$ is the observed and $\hat{y}_i$ the predicted value. The pooled root mean squared error at the 6-hour horizon is the primary metric.
+
+Mean Absolute Error (MAE) measures the average absolute prediction error:
+
+\begin{equation}
+MAE = \frac{1}{n} \sum_{i=1}^{n} |y_i - \hat{y}_i|
+\label{eq:mae}
+\end{equation}
+
+Root Mean Squared Error (RMSE) penalizes large errors more strongly and is therefore sensitive to pollution spikes:
+
+\begin{equation}
+RMSE = \sqrt{\frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2}
+\label{eq:rmse}
+\end{equation}
+
+The $R^2$ score shows how much of the variation in PM$_{2.5}$ the model explains:
+
+\begin{equation}
+R^2 = 1 - \frac{\sum (y_i - \hat{y}_i)^2}{\sum (y_i - \bar{y})^2}
+\label{eq:r2}
+\end{equation}
+
+Bias indicates whether the model generally overpredicts (positive) or underpredicts (negative):
+
+\begin{equation}
+Bias = \frac{1}{n} \sum_{i=1}^{n} (\hat{y}_i - y_i)
+\label{eq:bias}
+\end{equation}
+
+Skill relative to persistence measures the fractional improvement over the simple persistence forecast:
+
+\begin{equation}
+Skill = 1 - \frac{RMSE_{model}}{RMSE_{persistence}}
+\label{eq:skill}
+\end{equation}
+
+Mean absolute percentage error was not used because some observed PM$_{2.5}$ values are zero or close to zero, which makes percentage errors unstable
+
+Explainability will be assessed qualitatively by inspecting whether important stations, weather factors, and time windows are consistent with wind direction, distance, and pollutant history. The dashboard will be evaluated based on whether it can clearly present forecasts, AQI categories, spatial maps, explanation visualizations, and what-if scenario comparisons.

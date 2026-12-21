@@ -1,0 +1,1291 @@
+\chapter{IMPLEMENTATION DETAILS}
+
+\section{Dataset Extraction and Preparation}
+
+\subsection{Data Sources}
+
+Two complementary datasets were collected from publicly available environmental data
+repositories: historical air quality observations from the OpenAQ v3 API, and
+meteorological observations from the Open-Meteo Historical Weather API. The two
+datasets were selected because atmospheric conditions play a significant role in the
+transport, dispersion, and accumulation of air pollutants.
+
+\textbf{Air Quality Dataset:} The air quality observations were collected from the
+OpenAQ v3 API, an open platform that aggregates measurements from ground-based air
+quality monitoring stations. Station discovery was performed automatically by querying
+all monitoring stations located within a 25 km radius of central Kathmandu (Latitude:
+27.7172$^\circ$, Longitude: 85.3240$^\circ$). For every discovered station, the
+corresponding PM$_{2.5}$ sensor ID was extracted, and hourly PM$_{2.5}$ concentration
+values with timestamps were downloaded.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Sample Rows of \texttt{stations\_metadata.csv}}
+    \label{tab:stations_metadata_sample}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|p{0.28\linewidth}|p{0.09\linewidth}|p{0.09\linewidth}|p{0.28\linewidth}|p{0.14\linewidth}|}
+        \hline
+        \textbf{station} & \textbf{lat.} & \textbf{long.} & \textbf{provider} & \textbf{first\_date} \\
+        \hline
+        Bagdol & 27.6717 & 85.3016 & AirGradient & 2026-02-06 \\
+        \hline
+        Balaju (SC-26)- GD Labs & 27.7383 & 85.3026 & Green Decision Labs and Research & 2025-10-14 \\
+        \hline
+        Balkumari (SC-28)- GD Labs & 27.6711 & 85.3380 & Green Decision Labs and Research & 2025-11-06 \\
+        \hline
+        Baluwatar (SC-02) - GD Labs & 27.7249 & 85.3311 & Green Decision Labs and Research & 2025-09-25 \\
+        \hline
+        Chhetrapati (SC-19) - GD Labs & 27.7119 & 85.3061 & Green Decision Labs and Research & 2025-10-13 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\textit{Note: \texttt{station\_coverage.csv} shows that some initially discovered
+stations, such as Bagdol, have zero associated air-quality files despite valid weather
+data, such stations are correctly excluded from model training and evaluation.}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Sample of Extracted Air-Quality Data}
+    \label{tab:extracted_air_quality_sample}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|c|c|}
+        \hline
+        \textbf{timestamp} & \textbf{pm2\_5} \\
+        \hline
+        2026-01-05T14:00:00+05:45 & 29.0 \\
+        \hline
+        2026-01-05T15:00:00+05:45 & 17.0 \\
+        \hline
+        2026-01-05T16:00:00+05:45 & 23.0 \\
+        \hline
+        2026-01-05T17:00:00+05:45 & 27.0 \\
+        \hline
+        2026-01-05T18:00:00+05:45 & 37.0 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\textbf{Meteorological Dataset:} Historical meteorological estimates were obtained from the Open-Meteo Historical Weather API. These variables are derived from numerical weather reanalysis and model products rather than from meteorological instruments installed at each air-quality station. Using the latitude and longitude of each monitoring station, hourly weather observations were downloaded individually. Because the meteorological data have a coarser spatial resolution than the air-quality monitoring network, local wind and terrain effects may not be fully represented. The number of unique weather grid cells used across the selected stations will therefore be examined before graph construction.
+
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \caption{Sample of Meteorological Data for Embassy Kathmandu Station}
+    \label{tab:meteorological_data_sample}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|p{0.20\linewidth}|c|c|c|c|c|c|}
+        \hline
+        \textbf{Timestamp} & \textbf{Temp.} & \textbf{Hum.} & \textbf{Dew Pt.} & \textbf{Press.} & \textbf{Wind Spd.} & \textbf{Wind Dir.} \\
+        \hline
+        2026-01-01 00:00 & 5.3 & 94 & 4.5 & 862.1 & 2.6 & 124 \\
+        \hline
+        2026-01-01 01:00 & 5.1 & 95 & 4.4 & 861.7 & 4.8 & 119 \\
+        \hline
+        2026-01-01 02:00 & 4.7 & 93 & 3.6 & 861.2 & 6.8 & 117 \\
+        \hline
+        2026-01-01 03:00 & 4.5 & 92 & 3.3 & 860.5 & 7.4 & 116 \\
+        \hline
+        2026-01-01 04:00 & 4.3 & 92 & 3.1 & 860.4 & 8.2 & 112 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Dataset Extraction Pipeline}
+
+The dataset extraction process was implemented as an automated, modular pipeline
+consisting of several independent scripts. Each script performed a specific task and
+produced an intermediate output that serves as the input for the next stage.
+
+Each stage is implemented as an independent Python module, and all stages are
+orchestrated by a single driver script that runs every stage in order and halts at the
+first failing stage, allowing the pipeline to be executed either step-by-step or
+automatically end-to-end.
+
+\subsection{Dataset Description and Organization}
+
+The collected dataset consists of hourly observations from multiple air quality
+monitoring stations distributed across the Kathmandu Valley. Each observation
+corresponds to a single timestamp at a particular monitoring station and contains both
+pollutant concentrations and the associated weather conditions. Since the data are
+collected independently for each station, the complete dataset is represented as
+multiple station-wise CSV files, where each file stores the temporal observations of a
+single monitoring station.
+
+In addition to the station-wise observations, a separate station metadata file is
+maintained containing the geographical information of every monitoring station,
+including its latitude and longitude, and serves as the basis for subsequent graph
+construction. The overall dataset therefore consists of:
+
+\begin{itemize}
+    \item Station-wise air quality and meteorological observations (56 discovered
+    PM$_{2.5}$ sensors; 41 final context nodes and 39 supervised nodes in Policy-B)
+    \item Station metadata containing geographical information
+    \item Common hourly timestamps for temporal synchronization
+\end{itemize}
+
+\subsection{Feature Description}
+
+The collected datasets contain both air quality measurements and meteorological
+observations. Each variable contributes different information required for
+forecasting future PM$_{2.5}$ concentrations.
+
+\textbf{Air Quality Features:} PM$_{2.5}$ (prediction target), PM1 (recorded where
+available, though not present in the final collected dataset used for modeling).
+
+\textbf{Meteorological Features:} temperature, relative humidity, dew point, surface
+pressure, wind speed, wind direction, precipitation.
+
+Among these features, PM$_{2.5}$ is used as the prediction target, while the remaining
+meteorological variables serve as explanatory input features. The spatial attributes
+(latitude and longitude) are used during graph construction rather than as direct
+prediction inputs. Following preprocessing, additional engineered variables such as lag
+features, rolling statistics, cyclical time encodings, and wind vector components 
+were generated to improve the predictive capability of the forecasting models, these
+are described more in Section 5.2.7.
+
+\section{Data Preprocessing}
+
+The raw datasets collected from OpenAQ and Open-Meteo cannot be used directly for
+machine learning because they originate from different sources, have different
+structures, and contain inconsistencies such as missing timestamps or incomplete
+measurements. A systematic preprocessing pipeline was therefore developed to transform
+the raw data into a clean, synchronized, model-ready dataset.
+
+\subsection{Dataset Validation}
+
+After downloading the weather and air-quality datasets, an automated validation process
+was performed to verify the integrity and consistency of the collected data. Since the
+project contains multiple CSV files across different stations and years, the
+validation process automatically inspects every file and generates summary reports.
+For every dataset, the validation script checks:
+
+\begin{itemize}
+    \item File readability (corrupted or valid)
+    \item Number of rows and columns
+    \item Duplicate timestamps
+    \item Missing values
+    \item First and last timestamps
+    \item Chronological ordering of timestamps
+\end{itemize}
+
+Based on these checks, two validation reports such as \texttt{weather\_validation.csv} and
+\texttt{air\_quality\_validation.csv} are generated, summarizing the quality of each
+dataset before proceeding to preprocessing.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Dataset Validation Summary (Sample)}
+    \label{tab:dataset_validation_summary}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|p{0.40\linewidth}|c|c|c|c|c|}
+        \hline
+        \textbf{Station} & \textbf{Year} & \textbf{Status} & \textbf{Rows} & \textbf{Dup.} & \textbf{Missing} \\
+        \hline
+        Bagdol & 2021 & OK & 8760 & 0 & 0 \\
+        \hline
+        Balaju (SC-26)- GD Labs & 2021 & OK & 8760 & 0 & 0 \\
+        \hline
+        Balaju (SC-26)- GD Labs & 2025 & OK & 457 & 0 & 0 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Dataset Profiling}
+
+Following validation, an automated profiling process summarizes the characteristics of
+each dataset and provides station-wise data coverage before further preprocessing. For
+each weather and air quality file, the profiling script records:
+
+\begin{itemize}
+    \item Number of observations (rows)
+    \item Number of attributes (columns)
+    \item First and last timestamps
+    \item Missing values (weather dataset)
+    \item Valid and missing PM$_{2.5}$ observations (air-quality dataset)
+\end{itemize}
+
+In addition, a station coverage report is generated by combining the weather and
+air-quality summaries, presenting the number of weather files, air-quality files, valid
+PM$_{2.5}$ records, missing PM$_{2.5}$ records, and overall PM$_{2.5}$ coverage per
+station. The generated profiling reports are \texttt{weather\_profile.csv},
+\texttt{air\_quality\_profile.csv}, and \texttt{station\_coverage.csv}, which together
+help assess data availability before proceeding to feature engineering.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Station Coverage Summary (Sample)}
+    \label{tab:station_coverage_summary}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|p{0.32\linewidth}|c|c|c|c|}
+        \hline
+        \textbf{Station} & \textbf{Weather Rows} & \textbf{AQ Rows} & \textbf{Valid PM2.5} & \textbf{Coverage (\%)} \\
+        \hline
+        Bagdol & 48,432 & 0 & 0 & 0.0 \\
+        \hline
+        Balaju (SC-26)- GD Labs & 48,432 & 2,821 & 2,821 & 5.82 \\
+        \hline
+        Baluwatar (SC-02) - GD Labs & 48,432 & 3,253 & 3,253 & 6.72 \\
+        \hline
+        Embassy Kathmandu & 48,432 & 41,915 & 32,689 & 67.49 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\textit{Note: Coverage (\%) reflects the proportion of the full weather timeline for
+which PM$_{2.5}$ readings exist -- stations with 0\% coverage (e.g. Bagdol) have a
+weather record but no associated air-quality sensor data, and are excluded from
+modeling.}
+
+\subsection{Timestamp Normalization}
+
+The weather and air-quality datasets originate from two different APIs, and although
+both provide hourly observations, their timestamp formats are not always identical.
+Timestamps were therefore standardized before merging. During this stage:
+
+\begin{itemize}
+    \item Timestamps were converted into a common datetime format
+    \item Timezone inconsistencies were removed
+    \item Timestamps were sorted chronologically
+    \item Duplicate timestamps were eliminated
+\end{itemize}
+
+After normalization, every observation followed the same temporal representation,
+allowing accurate alignment between weather variables and PM$_{2.5}$ measurements.
+
+\subsection{Dataset Synchronization and Merging}
+
+Since weather and air-quality observations are collected independently, they must be
+synchronized on their standardized timestamps before model training. For each
+monitoring station, air-quality data is left joined onto the weather timeline
+(weather as the base table), since Open-Meteo's historical record is continuous at
+hourly resolution. This guarantees one row per hour in the merged dataset, with
+\texttt{pm2\_5} left as \texttt{NaN} wherever no reading exists (a property later
+relied upon for row-position-based feature engineering).
+
+The merged dataset therefore contains:
+
+\begin{itemize}
+    \item PM$_{2.5}$ concentration
+    \item Temperature
+    \item Relative humidity
+    \item Dew point
+    \item Atmospheric pressure
+    \item Wind speed
+    \item Wind direction
+    \item Precipitation
+    \item Station information
+    \item Geographical coordinates
+\end{itemize}
+
+This merged dataset forms the primary input for subsequent preprocessing and feature
+engineering stages.
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \caption{Example of Merged Dataset for Embassy Kathmandu Station}
+    \label{tab:merged_dataset_sample}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|p{0.15\linewidth}|c|c|c|c|c|c|p{0.16\linewidth}|}
+        \hline
+        \textbf{Timestamp} & \textbf{Temp.} & \textbf{Hum.} & \textbf{Dew Pt.} & \textbf{Press.} & \textbf{Wind Spd.} & \textbf{Wind Dir.} & \textbf{Station} \\
+        \hline
+        2021-01-01 00:00 & 4.9 & 71 & 0.0 & 864.5 & 3.6 & 143 & Embassy Kathmandu \\
+        \hline
+        2021-01-01 01:00 & 4.0 & 74 & -0.1 & 863.6 & 3.6 & 135 & Embassy Kathmandu \\
+        \hline
+        2021-01-01 02:00 & 3.1 & 78 & -0.4 & 862.9 & 4.3 & 132 & Embassy Kathmandu \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\textit{Note: \texttt{pm2\_5} and the engineered lag/rolling/wind-vector columns sit
+further to the right of this table in the actual file and are not shown here -- this
+sample only illustrates the weather-side left join.}
+
+\subsection{Removal of Initial Missing PM$_{2.5}$ Records}
+
+After merging, some stations contain long initial periods where weather observations
+are available but PM$_{2.5}$ measurements have not yet started. These rows do not
+contribute useful information for forecasting, since the target variable is absent.
+This trimming process:
+
+\begin{itemize}
+    \item Removes unnecessary records
+    \item Reduces storage requirements
+    \item Ensures that every remaining observation contains the target pollutant
+    \item Simplifies later feature generation
+\end{itemize}
+
+Only leading missing records were removed; missing values occurring later in a
+station's timeline were preserved for the target-invalidation logic described in
+Section 5.2.8.
+
+\subsection{Timestamp Continuity Validation}
+
+After merging and trimming, and \textit{before} feature engineering, an additional
+verification step confirms that the temporal sequence remains continuous. This stage
+checks:
+
+\begin{itemize}
+    \item Hourly interval consistency
+    \item Chronological ordering
+    \item Missing timestamps
+    \item Duplicated timestamps
+    \item Unexpected temporal gaps
+\end{itemize}
+
+Maintaining correct temporal ordering at this stage is particularly important because
+forecasting models such as LSTM, GRU, and Graph Neural Networks rely on sequential
+dependencies between observations, and the lag/rolling features generated in the next
+stage rely on row position corresponding to real elapsed time. Any inconsistencies
+detected are reported automatically per station.
+
+\subsection{Feature Engineering}
+
+Once timestamp continuity was verified, additional predictive features were generated
+per station:
+
+\textit{Lag Features.} Historical PM$_{2.5}$ observations are introduced as predictor
+variables to capture temporal dependency, allowing the forecasting models to utilize
+recent pollution history: \texttt{lag\_1}, \texttt{lag\_3}, \texttt{lag\_6},
+\texttt{lag\_12}, \texttt{lag\_24} (PM$_{2.5}$ at 1, 3, 6, 12, and 24 hours prior).
+
+\textit{Rolling Statistical Features.} Moving statistical measures summarize recent
+pollutant behavior over fixed windows, capturing short-term pollution trends and
+variability: rolling mean and rolling standard deviation over 3-, 6-, and 24-hour
+windows.
+
+\textit{Cyclical Time Features.} Time variables such as hour of day and month of year
+exhibit periodic behavior and are therefore encoded using sine/cosine pairs
+(\texttt{hour\_sin}/\texttt{hour\_cos}, \texttt{month\_sin}/\texttt{month\_cos}) rather
+than raw integers. This encoding preserves the cyclic nature of these variables and
+avoids an artificial discontinuity between, e.g., hour 23 and hour 0. \textit{A
+cyclical encoding of day-of-week was considered during planning but is not present in
+the current implementation; the raw \texttt{weekday} column is retained instead and is
+a candidate for future refinement.}
+
+\textit{Wind Vector Components.} Rather than using wind speed and wind direction
+independently, they are transformed into Cartesian vector components:
+$$wind_u = WindSpeed \cdot \cos(\theta), \qquad wind_v = WindSpeed \cdot \sin(\theta)$$
+where $\theta$ is the wind direction. This representation preserves both wind magnitude
+and direction, is more suitable for machine learning models than the raw polar form,
+and provides the foundation for the wind-aware graph construction described in
+Section 5.4.
+
+\subsection{Dataset Preparation and Target Definition}
+
+Following feature engineering, the dataset was transformed into its final
+machine-learning-ready form. This stage includes selecting the relevant predictor
+variables, defining the PM$_{2.5}$ prediction target, removing unused attributes, and
+arranging columns into a consistent format.
+
+The prediction target itself is defined as the PM$_{2.5}$ concentration one hour ahead
+of the current observation: $target\_pm2\_5(t) = pm2\_5(t+1)$. A naive
+\texttt{.shift(-1)} implementation of this is unsafe in the presence of timestamp gaps,
+since it grabs whichever row happens to sit next in the file, regardless of how much
+real time separates it from the current row. To prevent this, the target is
+invalidated whenever the true gap to the next row is not exactly one hour:
+
+\begin{verbatim}
+next_timestamp = df["timestamp"].shift(-1)
+time_gap = next_timestamp - df["timestamp"]
+
+df["target_pm2_5"] = df["pm2_5"].shift(-1)
+df.loc[time_gap != pd.Timedelta(hours=1), 
+"target_pm2_5"] = pd.NA
+\end{verbatim}
+
+Rows with an invalidated or otherwise missing target are dropped, and the number of
+rows removed is logged per station. At the end of this stage, each observation
+contains all engineered features together with a reliably-labeled target PM$_{2.5}$
+value.
+
+\subsection{Train / Validation / Test Split}
+
+The prepared dataset was divided into three mutually exclusive, chronologically
+ordered subsets per station: training, validation, and testing. Chronological (rather
+than random) splitting was adopted to prevent information leakage from future
+observations into past data and to reflect a realistic forecasting scenario. The
+training dataset is used for model learning, the validation dataset for hyperparameter
+tuning, and the testing dataset for final performance evaluation.
+
+\subsection{Split Verification}
+
+An automated verification process confirms that the generated datasets satisfy the
+required conditions:
+
+\begin{itemize}
+    \item Correct number of samples
+    \item Chronological ordering
+    \item Absence of overlapping timestamps between subsets
+    \item Successful separation of training, validation, and testing data
+    \item Sufficient observations for model training
+\end{itemize}
+
+Only after successful verification are the datasets considered ready for baseline model
+training (Persistence and Ridge Regression).
+
+\section{Baseline Forecasting Models}
+
+\subsection{Persistence Baseline}
+
+Predicts next hour PM$_{2.5}$ as equal to the current reading:
+$\hat{y}_{t+1} = pm2\_5(t)$. Despite its simplicity, this is a strong baseline for
+short-horizon PM$_{2.5}$ forecasting, since pollution levels change relatively little
+hour to hour.
+
+\subsection{Linear (Ridge) Regression Baseline}
+
+\textbf{Initial attempt and multicollinearity issue:} The first implementation used
+ordinary least squares (OLS) with every engineered column as input. This produced an
+average test $R^2$ of -2.98, substantially worse than persistence, with some station
+predictions falling far outside the physically plausible PM$_{2.5}$ range.
+
+A feature correlation analysis revealed severe multicollinearity among the engineered
+PM$_{2.5}$-derived columns:
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Selected Feature-Pair Correlations}
+    \label{tab:selected_feature_pair_correlations}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Feature pair} & \textbf{Correlation} \\
+        \hline
+        \texttt{lag\_1} vs \texttt{rolling\_mean\_3} & 0.968 \\
+        \hline
+        \texttt{pm2\_5} vs \texttt{rolling\_mean\_3} & 0.938 \\
+        \hline
+        \texttt{lag\_3} vs \texttt{rolling\_mean\_6} & 0.936 \\
+        \hline
+        \texttt{pm2\_5} vs \texttt{lag\_1} & 0.877 \\
+        \hline
+        \texttt{wind\_direction} vs \texttt{wind\_v} & -0.719 \\
+        \hline
+        \texttt{wind\_direction} vs \texttt{wind\_u} & 0.545 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{src/images/figures/fig_correlation_heatmap.png}
+    \caption{Correlation heatmap of engineered features}
+    \label{fig:correlation_heatmap}
+\end{figure}
+
+With input columns this collinear, the design matrix for several stations had a
+condition number on the order of $10^{16}$--$10^{18}$. A condition number close to 1 indicates strong numerical conditioning, while values approaching $10^{16}$--$10^{18}$
+indicate extreme ill-conditioning at double-precision scale., causing unstable OLS coefficients and unbounded
+predictions.
+
+\textbf{Fix.} Two changes were made: (1) switching from plain \texttt{LinearRegression}
+to \texttt{Ridge(alpha=10.0)}, which penalizes large coefficients; and (2) pruning the
+feature set to one representative per group of near-duplicate columns, selected by
+correlation with the target rather than dropped arbitrarily:
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Target Correlation of Candidate Features}
+    \label{tab:target_correlation_candidate_features}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Feature} & \textbf{Correlation with target} \\
+        \hline
+        \texttt{pm2\_5} & 0.874 \\
+        \hline
+        \texttt{rolling\_mean\_3} & 0.827 \\
+        \hline
+        \texttt{lag\_1} & 0.790 \\
+        \hline
+        \texttt{rolling\_mean\_24} & 0.762 \\
+        \hline
+        \texttt{rolling\_mean\_6} & 0.751 \\
+        \hline
+        \texttt{lag\_24} & 0.725 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+The final feature set retains \texttt{pm2\_5}, \texttt{lag\_6}, \texttt{lag\_24},
+\texttt{rolling\_mean\_6}, \texttt{rolling\_std\_6}, the cyclical time encodings, the
+wind vector components, and the remaining meteorological variables, with redundant
+lag/rolling duplicates and raw wind direction removed.
+
+
+
+\section{Graph Construction}
+
+The station-wise datasets prepared in Section 5.2 describe each monitoring
+station in isolation. To model the transport of PM$_{2.5}$ between stations, the
+stations were organised into a directed spatial graph in which every node is a
+PM$_{2.5}$ sensor and every edge is a candidate pathway along which pollution can
+be carried by the wind. The graph was built by seven numbered graph scripts
+(\texttt{scripts/graph/01}--\texttt{07}) followed by four protocol and analysis
+stages (\texttt{scripts/22}, \texttt{24}, \texttt{25}, \texttt{26}) and a final
+dataset builder (\texttt{scripts/28}). Each stage reads only the files written
+by earlier stages, and most stages write a validation or summary report, so every
+intermediate artifact can be inspected and regenerated independently.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Graph construction stages and their outputs}
+    \label{tab:graph_stages}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|p{0.30\linewidth}|p{0.62\linewidth}|}
+        \hline
+        \textbf{Stage (script)} & \textbf{Purpose and main output} \\
+        \hline
+        Graph design audit (\texttt{22}) & Read-only audit of node identity, distances, bearings and the K-NN edge list before any dynamic edge was built \\
+        \hline
+        Station mapping (\texttt{graph/01}) & Canonical 56-node registry keyed by sensor-qualified dataset name (\texttt{station\_mapping.csv}) \\
+        \hline
+        Distance matrix (\texttt{graph/02}) & $56\times56$ Haversine distance matrix and edge list \\
+        \hline
+        Bearing matrix (\texttt{graph/03}) & $56\times56$ directed bearing (azimuth) matrix and edge list \\
+        \hline
+        Static graph (\texttt{graph/04}) & Directed expansion of the symmetric $K$-nearest-neighbour union (\texttt{static\_graph.csv}) \\
+        \hline
+        Dynamic edge weights (\texttt{graph/05}) & Hourly wind-conditioned weight for every candidate edge (\texttt{dynamic\_edge\_weights.csv}) \\
+        \hline
+        Graph snapshots (\texttt{graph/06}) & Hourly node features, residual targets, input/target/edge masks \\
+        \hline
+        Sliding windows (\texttt{graph/07}) & Compact index of masked 24-hour spatio-temporal windows \\
+        \hline
+        Coverage diagnosis (\texttt{24}) & Read-only analysis of how many nodes can be supervised in each split \\
+        \hline
+        Timeline redesign (\texttt{25}) & Graph-specific era and split policies (Policy A and Policy B) \\
+        \hline
+        Protocol freeze (\texttt{26}) & Frozen Policy-B cohort: 41 context nodes, 39 supervised nodes, 204 edges \\
+        \hline
+        Multi-horizon builder (\texttt{28}) & Development dataset for $h\in\{1,6,12,24\}$ with the T1 test period physically removed \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Graph Design Audit}
+
+Before any graph code was extended, the existing graph scripts were audited with
+a reproducible helper (\texttt{scripts/22\_graph\_design\_audit.py}). The audit
+found two defects that would have silently corrupted a graph model:
+
+\begin{enumerate}
+    \item \textbf{Node identity collapse.} The original station mapper keyed nodes
+    by the human station name and dropped duplicates. The metadata contained 56
+    PM$_{2.5}$ sensors but only 54 unique station names, because the three
+    Kathmandu University sensors share one name. Distinct sensors were therefore
+    merged into one node.
+    \item \textbf{Inconsistent edge list.} The static K-NN adjacency was
+    symmetrised, but the static edge CSV was not: it held 270 rows, while the
+    symmetrised adjacency held 362 directed edges (181 undirected pairs), and 92
+    rows had no reverse direction. Any edge weight computed from the CSV would
+    have missed part of the graph.
+\end{enumerate}
+
+The audit also verified that the distance and bearing calculations themselves
+were correct (symmetric distances, zero diagonals, 0.0 km and 0.0$^\circ$
+recalculation error, and at most 0.13$^\circ$ deviation between a bearing and its
+reverse plus 180$^\circ$). Scripts 01--04 were then corrected and all graph
+artifacts were regenerated from the corrected node registry.
+
+\subsection{Canonical Node Registry}
+
+The corrected station mapping (\texttt{graph/01\_station\_mapping.py}) uses the
+same sensor-qualified \texttt{dataset\_name} as the processed feature files as the
+node identity, and retains the PM$_{2.5}$ sensor ID, OpenAQ location ID, human
+station name, latitude and longitude as metadata. Node IDs are assigned
+deterministically by sorting on \texttt{dataset\_name} and \texttt{pm25\_sensor\_id},
+so the same input always produces the same numbering.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Canonical node registry checks}
+    \label{tab:node_registry}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Check} & \textbf{Result} \\
+        \hline
+        Canonical nodes & 56 \\
+        \hline
+        Unique \texttt{dataset\_name} & true \\
+        \hline
+        Unique \texttt{pm25\_sensor\_id} & true \\
+        \hline
+        Nodes usable for modelling (train and validation data) & 51 \\
+        \hline
+        Nodes with missing coordinates & 0 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Pairwise Distance and Bearing Matrices}
+
+For every ordered pair of nodes $(i, j)$ with latitudes $\phi_i,\phi_j$ and
+longitudes $\lambda_i,\lambda_j$ (in radians), the great-circle distance is
+computed with the Haversine formula, using Earth radius $R = 6371$ km:
+\begin{equation}
+d_{ij} = 2R \arcsin\!\sqrt{\sin^2\!\left(\frac{\phi_j-\phi_i}{2}\right)
++ \cos\phi_i\cos\phi_j\sin^2\!\left(\frac{\lambda_j-\lambda_i}{2}\right)}.
+\label{eq:haversine}
+\end{equation}
+The initial bearing from $i$ to $j$, measured clockwise from north, is
+\begin{equation}
+\beta_{ij} = \left(\operatorname{atan2}\!\big(\sin\Delta\lambda\cos\phi_j,\;
+\cos\phi_i\sin\phi_j-\sin\phi_i\cos\phi_j\cos\Delta\lambda\big)
+\cdot\frac{180}{\pi} + 360\right) \bmod 360,
+\label{eq:bearing}
+\end{equation}
+with $\Delta\lambda=\lambda_j-\lambda_i$. Distance is symmetric
+($d_{ij}=d_{ji}$), while bearing is directional
+($\beta_{ji}\approx\beta_{ij}+180^\circ$). After regeneration from the 56-node
+registry, the distance matrix is $56\times56$ with 1,540 complete undirected
+pairs, and the bearing matrix is $56\times56$ with 3,080 directed pairs. Both
+pass the symmetry, zero-diagonal and recalculation checks.
+
+\subsection{Static K-Nearest-Neighbour Candidate Graph}
+
+Candidate edges restrict message passing to physically plausible
+neighbours. For each node, its $K=5$ nearest nodes by $d_{ij}$ are selected. Because
+the nearest-neighbour relation is not symmetric, the undirected candidate pairs
+are formed as the symmetric union
+\begin{equation}
+\mathcal{P} = \{\{i,j\} : j\in\mathrm{KNN}_5(i)\ \text{or}\ i\in\mathrm{KNN}_5(j)\},
+\label{eq:knn_union}
+\end{equation}
+and every pair is expanded into both directed edges $i\rightarrow j$ and
+$j\rightarrow i$, each carrying its own bearing. This guarantees that the
+adjacency matrix and the edge CSV describe exactly the same directed edge set,
+which was the defect found by the audit. On the 56-node registry the union
+contains 188 undirected pairs and 376 directed candidate edges, with zero pairs
+missing a reverse direction. Each edge row stores the distance, directed
+bearing, source and target dataset names, sensor IDs and human station names.
+
+\subsection{Weather Grid Analysis}
+
+Open-Meteo returns reanalysis values for a model grid cell, not for the station
+itself. A classification script (\texttt{scripts/01b\_classify\_weather\_grids.py})
+grouped stations whose weather time series are identical on their common
+timestamps. Across the 56 station files it found only 6 distinct wind
+series. Neighbouring stations therefore usually share the same
+wind, so the wind-conditioned edge weights described next vary mainly at the
+regional scale. This is recorded as a limitation of the wind data rather than of
+the method.
+
+\subsection{Dynamic Wind Edge Weights}
+
+Each candidate edge $i\rightarrow j$ represents possible transport of pollution
+leaving the source station $i$ towards the target station $j$. The weight of that
+edge at hour $t$ is therefore controlled by the wind at the \emph{source} station
+(\texttt{graph/05\_dynamic\_edge\_weights.py}). Open-Meteo reports the
+meteorological direction, i.e.\ the direction the wind blows \emph{from}, so it is
+first converted into the transport direction:
+\begin{equation}
+\theta^{\mathrm{tr}}_i(t) = \big(\theta_i(t) + 180^\circ\big) \bmod 360^\circ.
+\end{equation}
+The angular mismatch between transport and the edge bearing is the smallest
+circular difference
+\begin{equation}
+\delta_{ij}(t) = \min\big(|\theta^{\mathrm{tr}}_i(t)-\beta_{ij}|,\;
+360^\circ-|\theta^{\mathrm{tr}}_i(t)-\beta_{ij}|\big)\in[0^\circ,180^\circ].
+\end{equation}
+The edge weight is the product of three factors:
+\begin{align}
+\text{alignment:}\quad & a_{ij}(t) = \max\big(0,\cos\delta_{ij}(t)\big), \\
+\text{wind speed:}\quad & s_i(t) = \frac{v_i(t)}{v_i(t)+5\ \mathrm{km/h}}, \\
+\text{distance decay:}\quad & g_{ij} = \exp\!\left(-\frac{d_{ij}}{\lambda}\right), \\
+& w_{ij}(t) = a_{ij}(t)\, s_i(t)\, g_{ij}.
+\label{eq:wind_edge_weight}
+\end{align}
+The alignment factor is 1 when the wind blows straight from $i$ to $j$ and 0 when
+it blows perpendicular to or away from $j$. The speed factor saturates smoothly
+towards 1 for strong wind, and its half-value constant of 5 km/h stops weak winds
+from producing large weights. The decay length $\lambda$ is set to the median
+candidate-edge distance, $\lambda = 1.93$ km, so it is not a tuned parameter. The
+weights are deliberately left raw: they are not row-normalised, so a weak or
+absent wind leaves the weight small instead of being rescaled upwards.
+
+\textbf{Edge cases.} The weight is set to exactly 0 when the source wind speed is
+below 0.5 km/h (calm, with a \texttt{calm\_wind} flag), when the source wind is
+missing (with a \texttt{missing\_source\_wind} flag), or when the wind blows
+perpendicular to or away from the target. Only wind observed at or before $t$ is
+used.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Dynamic edge-weight run on the full 56-node candidate graph}
+    \label{tab:dynamic_edge_run}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Quantity} & \textbf{Value} \\
+        \hline
+        Decay length $\lambda$ (median candidate distance) & 1.930 km \\
+        \hline
+        Hourly timestamps & 47,988 \\
+        \hline
+        Edge-hour rows written & 2,919,724 \\
+        \hline
+        Candidate edges (all / between model-usable nodes) & 376 / 326 \\
+        \hline
+        Active edge-hours (weight $>0$) & 47.52\% \\
+        \hline
+        Zero-weight edge-hours & 52.48\% \\
+        \hline
+        Calm-wind edge-hours & 1.86\% \\
+        \hline
+        Missing source wind & 0.00\% \\
+        \hline
+    \end{tabular}
+\end{table}
+
+The stage writes a validation report. All of the following checks passed: every
+row corresponds to a static candidate edge and every candidate is present;
+weights are never negative; $a\in[0,1]$, $s\in[0,1)$ and $g\in(0,1]$; calm,
+missing and away-blowing wind give zero weight; no candidate pair is missing its
+reverse direction; opposite directions of one pair can carry different weights;
+and no future rows are used. On the 51 model-usable nodes the subgraph has 326
+directed edges, out-degree between 4 and 9 (median 6) and no isolated node.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{src/images/figures/fig04_wind_weight_factors.png}
+    \caption{Components of the dynamic wind edge weight: bearing alignment,
+    wind-speed factor, and distance decay.}
+    \label{fig:wind_weight_factors}
+\end{figure}
+
+\subsection{Graph Snapshots and Masks}
+
+The graph snapshot stage (\texttt{graph/06\_graph\_snapshots.py}) aligns all 51
+model-usable nodes on one global hourly time index and attaches to every hour
+the node features, the residual target and the dynamic edge weights. Node IDs
+from the 56-node registry are kept, not renumbered. The 11 node features are
+PM$_{2.5}$, hour and month sine/cosine pairs, temperature, relative humidity,
+surface pressure, dew point, and the wind components $u$ and $v$. Missing values
+are \emph{not} imputed; instead each node-hour receives explicit flags for row
+existence, complete inputs, exact $t+1$ target availability and split-safe target
+validity.
+
+Two synchronisation policies were compared:
+\begin{itemize}
+    \item \textbf{Strict policy:} use only hours at which all 51 nodes have valid
+    inputs and targets. This produced \textbf{0} usable timestamps: no single hour
+    has all stations reporting.
+    \item \textbf{Masked fixed-graph policy:} keep all nodes at every hour and
+    apply input and target masks during training and evaluation. This produced
+    30,067 usable timestamps and 201,608 node-target sequences.
+\end{itemize}
+
+The distribution of valid nodes per hour (minimum 0, median 1, maximum 43 valid
+input nodes; median 0 and maximum 234 valid directed edges) showed that the
+problem is a sparse but fixed-node spatio-temporal panel. Masks are therefore
+part of the dataset definition rather than a modelling convenience.
+
+\subsection{Masked 24-Hour Spatio-Temporal Windows}
+
+The window stage (\texttt{graph/07\_sliding\_windows.py}) turns the snapshots into
+24-hour input windows $t-23,\dots,t$. To avoid duplicating overlapping windows,
+the snapshot arrays are stored once and each window is stored only as start,
+end and target indices plus validity counts. A node may contribute a training
+target only if its inputs are valid at all 24 hours of the window \emph{and} its
+target is valid at the final hour.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Stored arrays of the global window artifact (\texttt{graph\_window\_arrays.npz})}
+    \label{tab:window_arrays}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Array} & \textbf{Shape} \\
+        \hline
+        \texttt{node\_features} & (47,987, 51, 11) \\
+        \hline
+        \texttt{input\_valid\_mask}, \texttt{target\_valid\_mask}, \texttt{residual\_targets} & (47,987, 51) \\
+        \hline
+        \texttt{edge\_weights}, \texttt{edge\_valid\_mask}, \texttt{edge\_active\_mask} & (47,987, 326) \\
+        \hline
+        \texttt{window\_sequence\_input\_valid\_mask}, \texttt{window\_target\_valid\_mask} & (21,457, 51) \\
+        \hline
+    \end{tabular}
+\end{table}
+
+The compressed file is 12.6 MB against 209.1 MB uncompressed. Of the candidate
+windows, 23 were rejected for too short a history, 49 for crossing a split
+boundary and 26,458 for having no valid supervised target; 21,457 windows were
+accepted.
+
+\subsection{Coverage Imbalance Diagnosis}
+
+Before any graph model was trained, a read-only diagnosis
+(\texttt{scripts/24\_graph\_window\_coverage\_diagnosis.py}) examined why the
+original station-wise 70/15/15 timeline gave very uneven supervision:
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Supervision under the original global timeline}
+    \label{tab:coverage_diagnosis}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|c|c|c|}
+        \hline
+        \textbf{Split} & \textbf{Usable windows} & \textbf{Node targets} & \textbf{Targets per window} \\
+        \hline
+        Train & 10,561 & 13,238 & 1.25 \\
+        \hline
+        Validation & 4,096 & 6,326 & 1.54 \\
+        \hline
+        Test & 6,800 & 128,756 & 18.93 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+Only 4 of the 51 nodes had any train or validation target. A factor
+decomposition of the training node-hours (1,713,090 slots, of which only 82,901
+had a node deployed and 31,309 had valid inputs; weather was never missing while
+a node existed) showed that the cause was station deployment dates: most
+low-cost sensors started reporting only in late 2025, inside the old test
+period. A GNN trained on that timeline would have seen almost only one-node
+supervision, so the timeline was redesigned for the graph experiments.
+
+\subsection{Graph Experiment Timeline Redesign}
+
+Two graph-specific eras were derived from deployment and data-availability
+timing only; no model performance was inspected
+(\texttt{scripts/25\_graph\_experiment\_timeline\_redesign.py}):
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \caption{Candidate graph-era policies}
+    \label{tab:policy_a_b}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|p{0.30\linewidth}|p{0.29\linewidth}|p{0.29\linewidth}|}
+        \hline
+        & \textbf{Policy A: all-node era} & \textbf{Policy B: core-network era} \\
+        \hline
+        Selection rule & Start when all 51 nodes produce valid 24 h targets & Start when $\geq$80\% of the 51 nodes produce valid 24 h targets \\
+        \hline
+        Nodes & 51 & 41 (fixed core) \\
+        \hline
+        Era & 2026-05-10 16:00 -- 2026-07-11 22:00 (62.3 days) & 2025-11-26 15:00 -- 2026-07-11 22:00 (227.3 days) \\
+        \hline
+        Usable windows (train / val / test) & 971 / 200 / 201 & 3,691 / 718 / 795 \\
+        \hline
+        Supervised targets (train / val / test) & 14,855 / 4,608 / 4,352 & 73,662 / 5,018 / 14,542 \\
+        \hline
+        Nodes with train targets & 45 / 51 & 39 / 41 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+Policy B was chosen because it keeps a large fixed spatial cohort and gives a
+training period about 3.7 times longer than Policy A.
+
+\subsection{Per-Node Support Audit and Protocol Freeze}
+
+A per-node audit of the 41 Policy-B nodes, using training availability only,
+found two nodes with zero training targets (Dhathutole, Handigaun and Phora
+Durbar Kathmandu) and no weak tail: every other node had at least 145 training
+targets (median 1,790). The two zero-train nodes were kept as \emph{context}
+nodes, which send messages to their neighbours, but removed from the loss and the
+metrics. The protocol was frozen (\texttt{scripts/26\_freeze\_policy\_b\_graph\_protocol.py})
+as a separate artifact set, leaving the original station-wise splits untouched:
+
+\begin{itemize}
+    \item 41 context nodes and 39 supervised nodes;
+    \item 204 directed candidate edges (102 pairs) among the context nodes;
+    \item train 2025-11-26 15:00 -- 2026-05-04 17:00 (3,819 h), validation
+    2026-05-04 18:00 -- 2026-06-07 19:00 (818 h), test T1 2026-06-07 20:00 --
+    2026-07-11 22:00 (819 h);
+    \item 11 protocol validation checks, all passed (exact node counts, zero-train
+    nodes excluded from loss, no split crossing, complete 24 h history for every
+    target, fixed node and edge order, edge endpoints are context nodes, hourly
+    era).
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{src/images/figures/fig03_graph_map.png}
+    \caption{Policy-B 41-node graph used for GAT-GRU experiments. Blue nodes are
+    supervised; orange nodes provide context only.}
+    \label{fig:policy_b_graph_map}
+\end{figure}
+
+\section{Policy-B Multi-Horizon Development Dataset}
+
+The frozen Policy-B artifacts define one-hour-ahead targets. The GAT-GRU study
+forecasts four horizons, so a dedicated builder
+(\texttt{scripts/gnn/dataset\_builder.py}, run through \texttt{scripts/28}) creates
+the final model-ready development dataset.
+
+\subsection{Data Cutoff and Test Exclusion}
+
+A data cutoff of 2026-07-11 23:00 Nepal time is enforced in four places: the
+OpenAQ request, the weather download, the canonical air-quality preparation and
+the merge. The development era is the Policy-B train plus validation period,
+2025-11-26 15:00 to 2026-06-07 19:00 (4,637 hours). The T1 test period is
+\emph{physically excluded}: the arrays end at the last validation hour, so no
+training or tuning code can read a test value. The second test period T2 (after
+the cutoff) is never downloaded.
+
+\subsection{Causal Quality Rules}
+
+Two fixed rules are applied to PM$_{2.5}$ before anything else
+(\texttt{gnn/quality\_rules.py}). They have no fitted parameters, and a flag at
+time $t$ depends only on values at or before $t$, so they cannot leak future
+information:
+\begin{enumerate}
+    \item \textbf{Physical range:} a value below 0 or above 1000~\textmu g/m$^3$ is
+    set to missing (0 values flagged).
+    \item \textbf{Stuck sensor:} a value equal to each of the previous five hourly
+    values (a run of at least six identical readings) is set to missing; a gap
+    breaks the run (3 values flagged).
+\end{enumerate}
+
+\subsection{Multi-Horizon Residual Targets and Masks}
+
+For horizon $h\in\{1,6,12,24\}$ the target is the change from the current value,
+\begin{equation}
+r_h(t) = \mathrm{PM}_{2.5}(t+h) - \mathrm{PM}_{2.5}(t),
+\end{equation}
+stored at the window's end index $t$. Because the global index is a contiguous
+hourly range, $t+h$ is a fixed index offset; this was verified. Target validity
+is recomputed from scratch for every split specification. A pair (node, $h$) is a
+target only if the node is supervised, its 24 input hours are complete,
+PM$_{2.5}$ is observed at $t$ and at $t+h$, and $t+h$ lies in the same split as
+the window. A window is kept if it has at least one target at any horizon, and
+each horizon is scored on its own mask.
+
+\subsection{Expanding-Window Folds}
+
+Hyperparameters are selected on three expanding-window folds inside the
+development era. Each validation block has the same length (818 h) as the
+Policy-B validation split, and fold 3 is exactly the frozen Policy-B
+train/validation split.
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \caption{Development folds}
+    \label{tab:dev_folds}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|c|p{0.25\linewidth}|p{0.25\linewidth}|c|c|c|}
+        \hline
+        \textbf{Fold} & \textbf{Train} & \textbf{Validation} & \textbf{Train win.} & \textbf{Val. win.} & \textbf{Val. targets (6 h)} \\
+        \hline
+        1 & 2025-11-26 -- 2026-02-25 (2,183 h) & 2026-02-25 -- 03-31 & 2,097 & 794 & 14,478 \\
+        \hline
+        2 & 2025-11-26 -- 2026-03-31 (3,001 h) & 2026-03-31 -- 05-04 & 2,915 & 758 & 10,526 \\
+        \hline
+        3 & 2025-11-26 -- 2026-05-04 (3,819 h) & 2026-05-04 -- 06-07 & 3,697 & 721 & 4,453 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Final Graph Statistics}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Properties of the Policy-B graph over the development era}
+    \label{tab:final_graph_stats}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Property} & \textbf{Value} \\
+        \hline
+        Context / supervised nodes & 41 / 39 \\
+        \hline
+        Directed candidate edges (pairs) + self-loops & 204 (102) + 41 \\
+        \hline
+        In-degree min / median / max & 3 / 5 / 7 \\
+        \hline
+        Isolated nodes; weakly / strongly connected components & 0; 1 / 1 \\
+        \hline
+        Edge length min / median / max & 0.30 / 2.19 / 5.01 km \\
+        \hline
+        Edge-hours with both endpoints valid & 33.6\% \\
+        \hline
+        Valid edge-hours with active wind weight & 48.3\% \\
+        \hline
+        Mean weight of active edges & 0.106 \\
+        \hline
+        Valid node-hours with no active incoming wind edge & 19.7\% \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Dataset Validation Checks}
+
+The builder runs 28 automated checks, writes them to a validation report and
+stops the pipeline with an error if any check fails. Sixteen are global and four are repeated for each of the three folds:
+
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \caption{Automated dataset checks (all 28 passed)}
+    \label{tab:dataset_checks}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|p{0.45\linewidth}|p{0.45\linewidth}|}
+        \hline
+        \textbf{Global checks (16)} & \textbf{Per-fold checks ($4\times3$)} \\
+        \hline
+        Feature order matches protocol; hourly contiguous index; max timestamp $\leq$ cutoff; contiguous development era; 3,819 train and 818 validation hours; no T1 timestamp in the arrays; 41 context and 39 supervised nodes; zero-train nodes match documentation; 204 edges; $\lambda=1.93$ km; weights in $[0,1)$; symmetric candidate pairs; no isolated node; labels equal $\mathrm{PM}(t+h)-\mathrm{PM}(t)$
+        & No window crosses a split; every label lies inside its window's split; every target has a complete 24 h history; zero-train nodes are never targets \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Scaling and Model Inputs}
+
+Scaling is fitted on training data only (\texttt{gnn/scaling.py}). The input scaler
+is a NaN-aware mean and standard deviation per feature, pooled over all 41 context
+nodes at the unique training timestamps; pooling ensures that the two context-only
+nodes are scaled on the same basis. One target scaler per horizon is fitted on the
+training labels selected by the target mask. After scaling, missing inputs are set
+to 0 and a binary observed flag is added for every feature, giving 22 input
+channels. Standardisation replaced the Min-Max scaling of the proposal because
+it is more robust to the heavy right tail of PM$_{2.5}$.
+
+For a window ending at index $e$, the data loader (\texttt{gnn/data.py}) returns
+only hours $e-23,\dots,e$; no index greater than $e$ is ever read, and this is
+enforced by unit tests.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Tensors returned for one window}
+    \label{tab:loader_tensors}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|c|p{0.50\linewidth}|}
+        \hline
+        \textbf{Tensor} & \textbf{Shape} & \textbf{Content} \\
+        \hline
+        \texttt{x} & (24, 41, 22) & Scaled features (missing $\rightarrow 0$) and observed flags \\
+        \hline
+        \texttt{edge\_w} & (24, 204) & Edge attribute: $w_{ij}(t)$ or $\exp(-d_{ij}/\lambda)$ \\
+        \hline
+        \texttt{edge\_ok} & (24, 204) & Both endpoints have valid inputs at that hour \\
+        \hline
+        \texttt{y}, \texttt{y\_mask} & (41, 4) & Scaled residual targets and target mask \\
+        \hline
+        \texttt{pm\_t} & (41) & PM$_{2.5}(e)$, used to rebuild absolute forecasts \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\section{Implemented GAT-GRU Models}
+
+Each model receives a tensor of shape $B\times24\times41\times22$. It applies a linear
+projection to a hidden width $d$, spatial processing at every hour, a one-layer GRU over
+24 hourly states, and a linear head producing four residual targets. The three variants
+differ only in the spatial block:
+\begin{itemize}
+    \item \textbf{Wind-dynamic GAT-GRU:} EdgeGATv2 with hourly $w_{ji}(t)$ attributes.
+    \item \textbf{Static-distance GAT-GRU:} matched EdgeGATv2 with constant distance attributes.
+    \item \textbf{No-graph GRU:} matched temporal and projection components, with a node-wise layer normalization instead of message passing.
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Layer-by-layer data flow (selected configuration, $d=64$)}
+    \label{tab:layer_flow}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|p{0.28\linewidth}|p{0.36\linewidth}|c|}
+        \hline
+        \textbf{Layer} & \textbf{Operation} & \textbf{Output shape} \\
+        \hline
+        Input & 24 h window & $B\times24\times41\times22$ \\
+        \hline
+        Input projection & Linear$(22\rightarrow64)$ per node and hour & $B\times24\times41\times64$ \\
+        \hline
+        Spatial block & EdgeGATv2 (4 heads), ELU, dropout, residual, LayerNorm; weights shared over the 24 hours & $B\times24\times41\times64$ \\
+        \hline
+        Temporal block & GRU$(64\rightarrow64)$ per node, shared weights; last hidden state & $(B\cdot41)\times64$ \\
+        \hline
+        Output head & Dropout, Linear$(64\rightarrow4)$ & $B\times41\times4$ \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Edge-Attribute Graph Attention (EdgeGATv2)}
+
+The spatial block is a GATv2 layer (Brody et al., 2022) extended with an edge
+attribute and implemented densely in plain PyTorch (\texttt{gnn/model.py}). For
+destination node $i$, incoming edge $j\rightarrow i$, node representations
+$h_j,h_i$, and edge attribute $a_{ji}(t)$, the attention logit of head $k$ is
+\begin{equation}
+e^{(k)}_{ji}=\mathbf{a}_k^\top \operatorname{LeakyReLU}_{0.2}
+\left(W_s h_j+W_d h_i+W_e a_{ji}(t)\right),
+\end{equation}
+where $W_s$, $W_d$ are $64\times64$ linear maps, $W_e$ maps the scalar attribute
+to 64 dimensions and $\mathbf{a}_k$ is the 16-dimensional attention vector of head
+$k$. Each node also has a self-loop with attribute 1.0 that is always valid. Edges
+whose endpoints lack valid inputs at that hour are masked:
+\begin{equation}
+e^{(k)}_{ji} \leftarrow -\infty \quad \text{if}\ \neg\,\mathrm{ok}_{ji}(t),
+\qquad
+\alpha^{(k)}_{ji}=\frac{\exp e^{(k)}_{ji}}{\sum_{l\in\mathcal{N}(i)\cup\{i\}}\exp e^{(k)}_{li}}.
+\end{equation}
+The new representation concatenates the four heads and applies an output map:
+\begin{equation}
+h'_i = W_o\Big(\big\Vert_{k=1}^{4}\sum_{j\in\mathcal{N}(i)\cup\{i\}}\alpha^{(k)}_{ji}\,(W_s h_j)^{(k)}\Big)+b,
+\qquad
+h_i \leftarrow \operatorname{LayerNorm}\!\big(h_i+\operatorname{Dropout}(\operatorname{ELU}(h'_i))\big).
+\end{equation}
+The edge attribute enters additively in the attention logit and does not directly gate
+the transmitted message. Invalid destination, source, or edge states receive zero
+attention, and residual layer normalization is applied after dropout and ELU activation.
+
+\textbf{Dense implementation.} With only 41 nodes, the softmax over incoming
+edges is computed by scattering the edge scores into a dense
+$B\cdot24\times4\times41\times41$ score tensor filled with $-\infty$, applying a
+row-wise softmax and aggregating with one batched matrix product. This is
+equivalent to the scatter-softmax of graph libraries; a one-off check during
+development found a maximum difference of $10^{-7}$ against a reference
+implementation (this check is not part of the test suite). It also removed the
+need to install PyTorch Geometric over a slow network connection. Attention
+dropout was disabled because, as measured during development, it cost about
+30\% of CPU time per epoch; dropout is kept after
+the attention block and before the heads in every variant.
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{The three matched variants}
+    \label{tab:variants}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|l|p{0.38\linewidth}|c|c|}
+        \hline
+        \textbf{Variant} & \textbf{Spatial block} & \textbf{Selected config} & \textbf{Parameters} \\
+        \hline
+        Wind-dynamic & EdgeGATv2, attribute $w_{ji}(t)$ & $d=64$, lr $3\times10^{-4}$ & 39,364 \\
+        \hline
+        Static-distance & EdgeGATv2, attribute $\exp(-d_{ji}/\lambda)$ & $d=64$, lr $3\times10^{-4}$ & 39,364 \\
+        \hline
+        No-graph & Attention branch removed; LayerNorm only & $d=64$, lr $10^{-3}$ & 26,820 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{src/images/figures/fig05_architecture.png}
+    \caption{Implemented GAT-GRU architecture and tensor shapes.}
+    \label{fig:gat_gru_architecture}
+\end{figure}
+
+\subsection{Training Protocol}
+
+Models predict the residual
+$r_h(t)=PM_{2.5}(t+h)-PM_{2.5}(t)$ for $h\in\{1,6,12,24\}$ and reconstruct the absolute
+forecast as $PM_{2.5}(t+h)=PM_{2.5}(t)+\hat r_h(t)$. A separate target scaler is fitted
+for each horizon using training targets only. The loss is masked MSE over the four scaled
+horizons, giving equal horizon weight:
+\begin{equation}
+\mathcal{L} = \frac{1}{4}\sum_{h}\frac{1}{|M_h|}\sum_{(b,i)\in M_h}
+\big(\hat r^{\,s}_{b,i,h}-r^{\,s}_{b,i,h}\big)^2 ,
+\end{equation}
+where $M_h$ is the set of valid (window, node) targets for horizon $h$ in the batch.
+
+All variants use Adam, weight decay $10^{-5}$, gradient clipping at 1.0, batch size 32,
+feature dropout 0.1, and disabled attention dropout. Hidden width and learning rate are
+selected from $d\in\{32,64\}$ and $lr\in\{10^{-3},3\times10^{-4}\}$ using seed 0 on
+three expanding-window folds. Selection is based on mean validation RMSE at $h=6$, with
+early stopping after six epochs without improvement. The wind-dynamic and static models
+use $d=64$, $lr=3\times10^{-4}$; the no-graph model uses $d=64$, $lr=10^{-3}$.
+Final models are retrained for seeds 0--4. The reported ensemble is the mean of the
+five seed predictions. The wind-dynamic, static-distance, and no-graph variants contain
+39,364, 39,364, and 26,820 trainable parameters, respectively.
+
+\textbf{Early stopping.} Training runs for at most 40 epochs. After every epoch the
+6-hour validation RMSE on absolute PM$_{2.5}$ is computed; the best weights are
+saved and restored at the end, and training stops when six consecutive epochs
+bring no improvement. All 51 runs stopped early; the longest ran 25 epochs.
+
+\textbf{Determinism.} Python, NumPy, PyTorch and the DataLoader shuffle are all
+seeded from the run seed. Seed 0 of the final runs reproduced its selection-run
+6-hour RMSE (11.169~\textmu g/m$^3$) exactly.
+
+\subsection{Experiment Orchestration}
+
+All runs are driven by one command-line module (\texttt{gnn/experiment.py}) with
+three subcommands: \texttt{select} (the $2\times2$ grid on three folds),
+\texttt{seeds} (five seeds of the selected configuration on fold 3) and
+\texttt{evaluate} (pooled metrics, seed summaries and paired bootstrap tests).
+Each variant therefore received the same budget: 12 selection runs and 5 seed
+runs. Runs are executed in parallel CPU worker processes (2--5 workers; about
+1 GB of memory each). A run writes its configuration, scalers, training history,
+validation predictions, weights and a \texttt{result.json}; a run is skipped
+when its \texttt{result.json} already exists, so interrupted jobs can resume without
+repeating completed work. The wind-dynamic selection grid took 2 h 06 min with
+four workers. A SHA-256 manifest of every data and result file is written for
+provenance.
+
+\subsection{Evaluation Implementation}
+
+All models write predictions in one schema: one row per (window, node, horizon)
+target, holding the window end time, node, $\mathrm{PM}(t)$, the observed value, the
+prediction and the diurnal reference $\mathrm{PM}(t+h-24)$, taken from inside the
+input window. Persistence and diurnal persistence are scored on exactly these
+rows. Metrics (RMSE, MAE, bias, $R^2$, WAPE, median per-node RMSE and skill against
+persistence) are computed on absolute PM$_{2.5}$. Paired comparisons resample whole
+calendar days (33--34 day-blocks, 2,000 resamples) jointly for both models, after
+checking that their (window, node, horizon) keys and observed values are
+identical; the 95\% percentile interval and a bootstrap $p$-value are reported,
+and H1 and H2 are Holm-corrected together.
+
+\subsection{Software Verification}
+
+Fourteen unit tests (\texttt{tests/test\_gat\_gru.py}) guard the implementation:
+
+\begin{table}[H]
+    \centering
+    \small
+    \caption{Automated tests (all passed)}
+    \label{tab:unit_tests}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{|p{0.42\linewidth}|p{0.50\linewidth}|}
+        \hline
+        \textbf{Test} & \textbf{What it guarantees} \\
+        \hline
+        Causal quality rules & A flag at $t$ never changes when future values change \\
+        \hline
+        No split crossing, exact labels & Windows stay in one split; labels equal $\mathrm{PM}(t+h)-\mathrm{PM}(t)$ \\
+        \hline
+        Fold 3 boundary & Fold 3 equals the frozen Policy-B split \\
+        \hline
+        Training-only scaler & Validation values do not change scaler parameters \\
+        \hline
+        No future leakage (each variant) & Changing any data after the window end leaves the window's inputs and edges unchanged \\
+        \hline
+        Edge attribute by mode & Wind and static modes feed the intended attribute; inputs, targets and masks are identical \\
+        \hline
+        Shared backbone & Variants differ only in the spatial block \\
+        \hline
+        Invalid edges & A masked edge carries no message; unmasking it does \\
+        \hline
+        Seed reproducibility & The same seed gives identical outputs; a different seed does not \\
+        \hline
+        Built dataset & Validation report passed, cutoff respected, T1 excluded, labels match PM \\
+        \hline
+    \end{tabular}
+\end{table}

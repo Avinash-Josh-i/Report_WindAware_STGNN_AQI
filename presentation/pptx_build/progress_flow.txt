@@ -1,0 +1,24 @@
+--- PAGE 1 ---
+BEI & BCT Major Project – Progress Checkpoint Slides
+(Presentation Time = 12 Minutes, Demo Time = 3 Minutes)
+Contents Number of Slides
+Presentation Outline [1 slide]
+Motivation [1 slide]
+Objectives [1 slide]
+Note
+Scope of Project [1 slide]
+Project Applications [1 slide]
+✓ Brief working demo of
+Methodology
+- System Block Diagram, Working Principle project is mandatory
+[Multiple slides]
+- Instrumentation (Hardware / Software)
+-Algorithm Explanation (if any)
+✓ Marks will be allocated
+Results
+- Theoretical / Calculated Outputs (if any) [Multiple slides] for demo
+- Simulated & Practical Outputs
+Analysis / Discussion of Results [2 slides (max)]
+List of Remaining Tasks [1 slide]
+References (IEEE format) [2 slides (max)]
+6/5/2019 Prepared by: Dinesh Baniya Kshatri 1

@@ -1,0 +1,33 @@
+--- PAGE 1 ---
+BEI & BCT Major Project (Part-A) – Final Slide Guidelines
+(Presentation = 12 Minutes, Demo = 3 Minutes, Q/A = 10 Minutes)
+Contents Slide Quantity ➢ Software based projects MUST
+explain the algorithm involved
+Project Objectives [1 Slide]
+➢ No Algorithm = No Marks
+Methodology
+• System block diagram ➢ Algorithm is NOT Python
+• Mathematical modeling / equations, circuit diagrams code !!!
+[Multiple Slides]
+• Explanation of algorithms with flowcharts
+• Exploration of datasets
+• Explanation of the overall working of the system ➢ Hardware based projects MUST
+justify RLC values, active
+Results
+devices used, and circuit layout
+• Outputs in tables / plots / graphs / screenshots
+[Multiple Slides]
+• Understandable pictures of hardware designs style chosen
+•Theoretical / calculated / simulated / practical outputs
+Analysis / Discussion of Results ➢ Demo of project progress is
+• Performance comparison between multiple algorithms
+compulsory:
+[Multiple Slides]
+• Error analysis between expected and obtained results
+➢ Recorded Video, or
+•Technical reasons for discrepancies
+➢ Live Performance
+List of Completed & Remaining Tasks
+[1 Slide]
+• Must be tabulated in a single slide
+Prepared by: Dinesh Baniya Kshatri 1

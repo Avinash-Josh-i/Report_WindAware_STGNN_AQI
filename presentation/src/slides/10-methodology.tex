@@ -1,0 +1,189 @@
+% ============================================
+% PROPOSED METHODOLOGY
+% ============================================
+
+\begin{frame}{Methodology [1]\\System Architecture}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.96\textwidth,height=0.68\textheight,keepaspectratio]{src/images/sys_diagram.png}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Methodology [2]\\Completed Data Pipeline}
+    \begin{itemize}
+        \item Discovered PM2.5 stations from OpenAQ.
+        \item Collected weather from Open-Meteo.
+        \item Standardized hourly timestamps.
+        \item Merged station-wise datasets.
+        \item Engineered lag and rolling features.
+        \item Created chronological train-test splits.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Methodology [3]\\Station Metadata Sample}
+    \begin{center}
+        \fontsize{9}{10}\selectfont Table 5-1. Sample Rows of stations\_metadata.csv
+    \end{center}
+    \vspace{-0.25cm}
+    \begin{table}
+        \centering
+        \fontsize{8}{9}\selectfont
+        \renewcommand{\arraystretch}{1.18}
+        \resizebox{\textwidth}{!}{%
+            \begin{tabular}{lllll}
+                \toprule
+                \textbf{Station} & \textbf{Lat.} & \textbf{Long.} & \textbf{Provider} & \textbf{First Date} \\
+                \midrule
+                Bagdol & 27.6717 & 85.3016 & AirGradient & 2026-02-06 \\
+                Balaju (SC-26)- GD Labs & 27.7383 & 85.3026 & Green Decision Labs and Research & 2025-10-14 \\
+                Balkumari (SC-28)- GD Labs & 27.6711 & 85.3380 & Green Decision Labs and Research & 2025-11-06 \\
+                Baluwatar (SC-02) - GD Labs & 27.7249 & 85.3311 & Green Decision Labs and Research & 2025-09-25 \\
+                Chhetrapati (SC-19) - GD Labs & 27.7119 & 85.3061 & Green Decision Labs and Research & 2025-10-13 \\
+                \bottomrule
+            \end{tabular}%
+        }
+    \end{table}
+    \vspace{-0.15cm}
+    \begin{center}
+        \fontsize{9}{10}\selectfont Station metadata provides the node list for graph construction.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Methodology [4]\\Dataset Validation Summary}
+    \begin{center}
+        \fontsize{9}{10}\selectfont Table 5-4. Dataset Validation Summary (Sample)
+    \end{center}
+    \vspace{-0.2cm}
+    \begin{table}
+        \centering
+        \fontsize{9}{10}\selectfont
+        \renewcommand{\arraystretch}{1.28}
+        \resizebox{\textwidth}{!}{%
+            \begin{tabular}{lccccc}
+                \toprule
+                \textbf{Station} & \textbf{Year} & \textbf{Status} & \textbf{Rows} & \textbf{Dup.} & \textbf{Missing} \\
+                \midrule
+                Bagdol & 2021 & OK & 8760 & 0 & 0 \\
+                Balaju (SC-26)- GD Labs & 2021 & OK & 8760 & 0 & 0 \\
+                Balaju (SC-26)- GD Labs & 2025 & OK & 457 & 0 & 0 \\
+                \bottomrule
+            \end{tabular}%
+        }
+    \end{table}
+    \vspace{0.1cm}
+    \begin{itemize}
+        \item Validation checks file readability, duplicate timestamps, missing values, and chronological order.
+        \item Reports are generated before preprocessing begins.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Methodology [5]\\Station Coverage Summary}
+    \begin{center}
+        \fontsize{9}{10}\selectfont Table 5-5. Station Coverage Summary (Sample)
+    \end{center}
+    \vspace{-0.2cm}
+    \begin{table}
+        \centering
+        \fontsize{8.5}{9.5}\selectfont
+        \renewcommand{\arraystretch}{1.25}
+        \resizebox{\textwidth}{!}{%
+            \begin{tabular}{lrrrr}
+                \toprule
+                \textbf{Station} & \textbf{Weather Rows} & \textbf{AQ Rows} & \textbf{Valid PM2.5} & \textbf{Coverage} \\
+                \midrule
+                Bagdol & 48,432 & 0 & 0 & 0.00\% \\
+                Balaju (SC-26)- GD Labs & 48,432 & 2,821 & 2,821 & 5.82\% \\
+                Baluwatar (SC-02) - GD Labs & 48,432 & 3,253 & 3,253 & 6.72\% \\
+                Embassy Kathmandu & 48,432 & 41,915 & 32,689 & 67.49\% \\
+                \bottomrule
+            \end{tabular}%
+        }
+    \end{table}
+    \vspace{-0.05cm}
+    \begin{center}
+        \fontsize{9}{10}\selectfont Stations with no usable PM2.5 coverage are excluded from model training.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Methodology [6]\\Merged Dataset Sample}
+    \begin{center}
+        \fontsize{9}{10}\selectfont Table 5-6. Example of Merged Dataset for Embassy Kathmandu Station
+    \end{center}
+    \vspace{-0.2cm}
+    \begin{table}
+        \centering
+        \fontsize{8.5}{9.5}\selectfont
+        \renewcommand{\arraystretch}{1.18}
+        \resizebox{\textwidth}{!}{%
+            \begin{tabular}{lrrrrrrl}
+                \toprule
+                \textbf{Timestamp} & \textbf{Temp.} & \textbf{Hum.} & \textbf{Dew Pt.} & \textbf{Press.} & \textbf{Wind Spd.} & \textbf{Wind Dir.} & \textbf{Station} \\
+                \midrule
+                2021-01-01 00:00 & 4.9 & 71 & 0.0 & 864.5 & 3.6 & 143 & Embassy Kathmandu \\
+                2021-01-01 01:00 & 4.0 & 74 & -0.1 & 863.6 & 3.6 & 135 & Embassy Kathmandu \\
+                2021-01-01 02:00 & 3.1 & 78 & -0.4 & 862.9 & 4.3 & 132 & Embassy Kathmandu \\
+                \bottomrule
+            \end{tabular}%
+        }
+    \end{table}
+    \vspace{-0.15cm}
+    \begin{center}
+        \fontsize{9}{10}\selectfont Weather rows form the hourly base timeline; PM2.5 and engineered columns continue to the right in the full file.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Methodology [7]\\Wind-Aware Graph Progress}
+    \begin{itemize}
+        \item Stations are graph nodes.
+        \item Distance matrix is complete.
+        \item Station node mapping is complete.
+        \item Bearing matrix is remaining.
+        \item Dynamic wind weights are remaining.
+        \item Graph snapshots feed GAT-GRU.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Methodology [8]\\Spatial Modeling}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.78\textwidth,height=0.58\textheight,keepaspectratio]{src/images/spatial_modeling.png}
+    \end{figure}
+    \vspace{-0.3cm}
+    \begin{center}
+        \fontsize{11}{13}\selectfont GAT learns station-to-station influence using graph attention.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Methodology [9]\\Temporal Modeling}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.82\textwidth,height=0.58\textheight,keepaspectratio]{src/images/temporal_modeling.png}
+    \end{figure}
+    \vspace{-0.3cm}
+    \begin{center}
+        \fontsize{11}{13}\selectfont GRU learns short-term temporal pollution patterns.
+    \end{center}
+\end{frame}
+
+\begin{frame}{Methodology [10]\\Tools and Evaluation}
+    \begin{table}
+        \centering
+        \fontsize{10}{12}\selectfont
+        \renewcommand{\arraystretch}{1.25}
+        \begin{tabular}{|p{3.1cm}|p{7.8cm}|}
+            \hline
+            \textbf{Category} & \textbf{Tools / Metrics} \\
+            \hline
+            Data Processing & Python, pandas, NumPy, scikit-learn \\
+            \hline
+            Deep Learning & PyTorch, PyTorch Geometric, SHAP \\
+            \hline
+            Baselines & Persistence, Ridge, Random Forest, XGBoost \\
+            \hline
+            Dashboard & FastAPI, React, Leaflet/Mapbox, Recharts \\
+            \hline
+            Evaluation & MAE, RMSE, $R^2$, bias, peak-event metrics \\
+            \hline
+        \end{tabular}
+    \end{table}
+\end{frame}
