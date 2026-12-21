@@ -1,63 +1,23 @@
-# LaTeX Report Template (Thapathali Campus, DOECE)
+# WindAware STGNN reports
 
-This repository is a LaTeX template for **major/minor project** proposal, progress, and final reports.
+The main report is [WindAware_STGNN_for_AQI_Prediction.tex](WindAware_STGNN_for_AQI_Prediction.tex). The separate [Part A synopsis](PartA_Synopsis_Report.tex) uses the same campus class and figure directory.
 
-# Important: To use the newer version: just replace the thapathaliece.cls file of your existing repo with the new one given here!
+## Build on Windows
 
-## Quick Start
+Install a LaTeX distribution such as MiKTeX with `pdflatex` and `bibtex` available on PATH. From this directory run
 
-1. Edit project metadata in [vars.tex](vars.tex) (title, authors, supervisor, dates, etc.).
-2. Write content in the chapter files under [src/chapters/](src/chapters/) and front/back matter under [src/frontmatter/](src/frontmatter/) and [src/backmatter/](src/backmatter/).
-3. Build the PDF from [main.tex](main.tex).
+```powershell
+.\build.ps1           # main report
+.\build.ps1 synopsis  # Part A synopsis
+.\build.ps1 all       # both
+```
 
-## Build (Local)
+The script runs LaTeX multiple times and BibTeX for the main report. It stops if a command fails or references remain unresolved. PDFs are written alongside their source files.
 
-### Requirements
-- A LaTeX distribution: **MiKTeX** (Windows) or **TeX Live** (Linux/macOS)
-- Recommended: `latexmk` (usually included with the distribution)
+## Editing
 
-### Commands
-From the project root:
-latexmk -C Windaware_STGNN_for_AQI_prediction.tex
-latexmk -pdf Windaware_STGNN_for_AQI_prediction.tex
-
-Tip: If you build into the `build/` folder, use `latexmk -pdf -outdir=build main.tex`.
-
-## Editing Guide
-
-### Main entry
-- [main.tex](main.tex) is the single entry point.
-- It includes the front matter, chapters, appendices, and bibliography.
-
-### Where to write
-- Chapters: [src/chapters/](src/chapters/)
-- Front matter (cover, certificate, abstract, ToC/LOF/LOT, etc.): [src/frontmatter/](src/frontmatter/)
-- Back matter/appendices: [src/backmatter/](src/backmatter/)
-- Figures: put images under [src/images/](src/images/) (e.g., [src/images/figures/](src/images/figures/))
-
-### References (BibTeX)
-- Add citations to [references.bib](references.bib)
-- Compile with `latexmk` (it runs BibTeX automatically when needed).
-
-### Glossaries (Acronyms/Symbols)
-- Acronyms: [src/frontmatter/abbreviations.tex](src/frontmatter/abbreviations.tex)
-- Symbols: [src/frontmatter/symbols.tex](src/frontmatter/symbols.tex)
-- If lists are empty, run an extra build (glossaries need multiple passes): `latexmk -pdf main.tex` twice.
-
-## Common Issues
-
-- **ToC / List of Figures / List of Tables not updating**: clean and rebuild (`latexmk -C main.tex` then build). These lists are generated from auxiliary files.
-- **Two PDFs**: you may have `main.pdf` (root build) and `build/main.pdf` (outdir build). Open the one you just built.
-- Only glossary entries used in the text appear in the list. To force an entry to appear, use `\glsadd{key}`.
-## Structure Reference
-
-The Markdown files are a checklist/reference only (the actual report is written in LaTeX):
-- [Draft](0_draft.md)
-- [Proposal](1_proposal.md)
-- [Progress Report](2_progress.md)
-- [Final Report](3_final.md)
-
-## Editor Recommendations
-
-- VS Code + LaTeX Workshop, TeXstudio, or Overleaf will all work. For VS Code, configure LaTeX Workshop to run `latexmk`.
-- Using VS Code, or Overleaf will make compilation easier. 
+- Project metadata lives in [vars.tex](vars.tex).
+- Main report chapters, front matter and appendices live in [src/chapters](src/chapters), [src/frontmatter](src/frontmatter) and [src/backmatter](src/backmatter).
+- Figures and the logo live in [src/images](src/images).
+- Bibliography entries live in [references.bib](references.bib).
+- The synopsis is edited directly in its own TeX file.

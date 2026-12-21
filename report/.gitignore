@@ -60,6 +60,13 @@ test.tex
 !3_final.md
 !README.md
 .vscode/
+
+# LaTeX intermediates and local previews
+*.slo
+*.gls
+tmp/
+!PartA_Synopsis_Report.pdf
+!WindAware_STGNN_for_AQI_Prediction.pdf
 !0_draft.md
 
 !allpages.pdf

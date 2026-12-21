@@ -12,3 +12,9 @@
 *.vrb
 .DS_Store
 nice-fomratscrrenshots/
+node_modules/
+*.inspect.ndjson
+*.slo
+# Local slide-rendering previews
+pptx_build/*.png
+pptx_build/preview/
